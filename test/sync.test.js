@@ -6,7 +6,7 @@ const L = globalThis.Logic, S = globalThis.Sync;
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const now = new Date(2026, 11, 22, 9).getTime(), day = L.dayKey(now);
-async function until(check) { for (let i = 0; i < 1000; i++) { if (check()) return; await wait(10); } assert.fail('Took too long'); }
+async function until(check) { for (let i = 0; i < 1500; i++) { if (check()) return; await wait(10); } assert.fail('Took too long'); }
 
 // The relay in memory: the same rules as the real one, and it keeps what passes through.
 function relay() {
@@ -15,8 +15,8 @@ function relay() {
     const [, role, room] = /\/(pc|phone)\/([\w-]{22})$/.exec(url), r = rooms[room] = rooms[room] || {}, other = role === 'pc' ? 'phone' : 'pc';
     const ws = {
       readyState: 0,
-      say(data) { setTimeout(() => ws.readyState === 1 && ws.onmessage({ data })); },
-      send(data) { if (data === 'ping') return; seen.push(data); if (r[other]) r[other].say(data.buffer.slice(0)); },
+      say(data) { setTimeout(() => ws.readyState === 1 && !ws.dead && ws.onmessage({ data })); },
+      send(data) { if (ws.dead) return; if (data === 'ping') { ws.say('pong'); return; } seen.push(data); if (r[other]) r[other].say(data.buffer.slice(0)); },
       close(code) { if (ws.readyState === 3) return; ws.readyState = 3; if (r[role] === ws) { delete r[role]; if (r[other]) r[other].say('off'); } setTimeout(() => ws.onclose({ code })); },
     };
     setTimeout(() => {
@@ -32,7 +32,9 @@ function relay() {
 function device(role, link, net, state) {
   const d = { state, on: false, dropped: false, puts: 0 };
   d.sync = S.start({ link, role, open: net.open, get: () => d.state, put: (s) => { d.state = s; d.puts++; }, status: (on) => { d.on = on; }, dropped: () => { d.dropped = true; } });
-  d.tick = (id) => { d.state = structuredClone(d.state); L.tick(d.state, now + d.puts, id, () => .9); d.sync.push(); };
+  // The page changes its state in place, so this does too.
+  d.tick = (id) => { L.tick(d.state, now + d.puts, id, () => .9); d.sync.push(); };
+  d.undo = (id) => { L.untick(d.state, day, id, now + d.puts); d.sync.push(); };
   return d;
 }
 const newLink = () => ({ host: 'relay.test', secret: S.secret() });
@@ -53,6 +55,21 @@ test('two devices meet, exchange both days and then every tick', async () => {
   pc.sync.stop(); phone.sync.stop();
 });
 
+test('several ticks and undos in a row all arrive, in both directions', async () => {
+  const net = relay(), link = newLink();
+  const pc = device('pc', link, net, L.freshState(now)), phone = device('phone', link, net, L.freshState(now));
+  await until(() => pc.on && phone.on);
+  for (const [from, to] of [[pc, phone], [phone, pc]]) {
+    for (const id of ['c0s0', 'c0s1']) { from.tick(id); await until(() => L.ticksOf(to.state, day)[id]); }
+    for (const id of ['c0s1', 'c0s0']) { from.undo(id); await until(() => !L.ticksOf(to.state, day)[id]); }
+    from.tick('c0s2'); from.undo('c0s2'); from.tick('c0s3');
+    await until(() => L.same(from.state, to.state));
+    from.undo('c0s3');
+    await until(() => L.same(from.state, to.state) && !L.ticksOf(to.state, day).c0s3);
+  }
+  pc.sync.stop(); phone.sync.stop();
+});
+
 test('a device that was away catches up', async () => {
   const net = relay(), link = newLink();
   const pc = device('pc', link, net, L.freshState(now));
@@ -67,6 +84,31 @@ test('a device that was away catches up', async () => {
   const back = device('phone', link, net, phone.state);
   await until(() => L.ticksOf(back.state, day).c0s1);
   pc.sync.stop(); back.sync.stop();
+});
+
+test('a phone whose connection died in its sleep gets the PC\'s change once it wakes', async () => {
+  const net = relay(), link = newLink();
+  const pc = device('pc', link, net, L.freshState(now)), phone = device('phone', link, net, L.freshState(now));
+  await until(() => pc.on && phone.on);
+  Object.values(net.rooms)[0].phone.dead = true;
+  pc.tick('c0s0');
+  await wait(100);
+  assert.equal(!!L.ticksOf(phone.state, day).c0s0, false, 'the dead connection swallowed it');
+  const from = Date.now();
+  phone.sync.hurry();
+  await until(() => L.ticksOf(phone.state, day).c0s0);
+  assert.ok(Date.now() - from < 5000);
+  pc.sync.stop(); phone.sync.stop();
+});
+
+test('a PC whose connection died sends its change again by itself', async () => {
+  const net = relay(), link = newLink();
+  const pc = device('pc', link, net, L.freshState(now)), phone = device('phone', link, net, L.freshState(now));
+  await until(() => pc.on && phone.on);
+  Object.values(net.rooms)[0].pc.dead = true;
+  pc.tick('c0s0');
+  await until(() => L.ticksOf(phone.state, day).c0s0);
+  pc.sync.stop(); phone.sync.stop();
 });
 
 test('a scanned code pairs once and gives a new secret', async () => {

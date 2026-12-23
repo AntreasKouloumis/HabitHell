@@ -1,6 +1,8 @@
 (function () {
   const L = Logic, KEY = 'habithell.v1', HOLD_MS = 650;
-  const $ = (id) => document.getElementById(id);
+  // In the Windows app an open pane lives in a window of its own, see openPane.
+  let away = null;
+  const $ = (id) => document.getElementById(id) || (away && away.document.getElementById(id));
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   // The Android and Windows apps put this object in the page. A browser does not have it.
   const phone = window.HabitHellApp, onPc = !!phone && phone.kind() === 'pc';
@@ -42,8 +44,12 @@
   let shown = { fill: 0, v: 0, target: 0 };
   let shownStars = L.stars(state);
   const rows = new Map(), heads = new Map();
+  let dread = 0, dreadSet = '', wasFill = '', wasPercent = '';
   let layout = '', clockText = '', lastBeat = 0, holy = 0;
-  const replay = (el, name) => { el.classList.remove(name); void el.offsetWidth; el.classList.add(name); };
+  // One layout for all of them, however many start again.
+  const replayAll = (list, name) => { list.forEach((el) => el.classList.remove(name)); void list[0].offsetWidth; list.forEach((el) => el.classList.add(name)); };
+  const replay = (el, name) => replayAll([el], name);
+  const write = (el, text) => { if (el.textContent !== String(text)) el.textContent = text; };
   // Words slam in one after the other.
   function say(text) {
     $('line').classList.toggle('long', text.length > 62);
@@ -75,7 +81,7 @@
     if (n) lines.push(`You skipped ${lower(h.name)} ${n === 1 ? 'once' : n + ' times'} this past week. Pattern?`);
     if (days) lines.push(`${days} golden ${days === 1 ? 'day' : 'days'}. All of it dies at midnight.`);
     if (list.length === 1) return `One left. ${h.name}. Do not lose the day over one.`;
-    return Math.random() < .3 ? pick(lines) : Words.drive(list.flatMap((t) => [t.name, t.cat.name]));
+    return Math.random() < .3 ? pick(lines) : Words.drive(list.flatMap((t) => [t.name, t.cat.name]), state.quotes) || pick(lines);
   }
 
   // ---- Drawing ----
@@ -106,19 +112,18 @@
     for (const h of list) {
       const all = L.leaves(h), done = all.filter((t) => ticks[t.id]).length, cleared = done === all.length, head = heads.get(h.id);
       if (head) {
-        head.children[0].textContent = h.name;
+        write(head.children[0], h.name);
         head.children[1].setAttribute('aria-label', `${done} of ${all.length} done`);
-        head.children[1].replaceChildren(...all.map((_, i) => { const pip = document.createElement('i'); if (i < done) pip.className = 'on'; return pip; }));
+        while (head.children[1].children.length < all.length) head.children[1].append(document.createElement('i'));
+        [...head.children[1].children].forEach((pip, i) => pip.classList.toggle('on', i < done));
         head.classList.toggle('cleared', cleared);
       }
       for (const t of all) {
         const b = rows.get(t.id), got = ticks[t.id];
         b.classList.toggle('done', !!got);
-        const numeral = document.createElement('b');
-        const name = document.createElement('u');
-        numeral.textContent = L.roman(++number) + '.'; name.textContent = t.name;
-        b.children[0].replaceChildren(numeral, ' ', name);
-        b.children[1].textContent = got ? got.stars : L.worth(t);
+        if (!b.children[0].children.length) b.children[0].append(document.createElement('b'), ' ', document.createElement('u'));
+        write(b.children[0].children[0], L.roman(++number) + '.'); write(b.children[0].children[1], t.name);
+        write(b.children[1], got ? got.stars : L.worth(t));
         b.children[1].dataset.size = b.children[1].textContent.length;
         b.setAttribute('aria-pressed', String(!!got));
       }
@@ -141,31 +146,38 @@
     $('dayInfo').setAttribute('aria-label', dayWords(k));
   }
   // The whole year, one column per week, Monday on top.
+  let yearOf = '';
   function drawPast() {
+    const key = today();
+    // The squares stay, only what changed gets a new colour.
+    if (yearOf !== key.slice(0, 4)) { yearOf = key.slice(0, 4); buildYear(); }
+    for (const el of $('days').children) {
+      const k = el.dataset.day;
+      if (!k) continue;
+      const cls = L.heat(state, k, key) + (k === key ? ' now' : '');
+      if (el.className !== cls && el.className !== cls + ' tock') el.className = cls;
+    }
+    const left = L.daysBetween(key, `${yearOf}-12-31`) + 1;
+    const golden = Object.keys(state.days).filter((k) => k.startsWith(yearOf) && state.days[k].gold).length;
+    write($('daysLeft'), left); write($('daysLeftWord'), left === 1 ? 'day' : 'days'); $('daysLeft').parentNode.title = `Golden days in ${yearOf}, and days left in it`;
+    write($('goldDays'), golden);
+    drawDay(key);
+  }
+  function buildYear() {
     const key = today(), year = L.keyDate(key).getFullYear(), first = `${year}-01-01`;
     const lead = (L.keyDate(first).getDay() + 6) % 7, count = L.daysBetween(first, `${year}-12-31`) + 1;
-    const weeks = Math.ceil((lead + count) / 7), box = $('days'), cells = [], months = [];
+    const weeks = Math.ceil((lead + count) / 7), box = $('days'), cells = [];
     box.style.setProperty('--weeks', weeks);
     for (let i = 0; i < lead; i++) { const el = document.createElement('i'); el.className = 'none'; cells.push(el); }
     for (let i = 0; i < count; i++) {
-      const k = L.addDays(first, i), el = document.createElement('i'), date = L.keyDate(k);
-      el.className = L.heat(state, k, key) + (k === key ? ' now' : '');
-      el.title = dayWords(k); el.dataset.day = k;
+      const el = document.createElement('i');
+      el.dataset.day = L.addDays(first, i);
       cells.push(el);
-      if (date.getDate() === 1) {
-        const m = document.createElement('span');
-        m.textContent = date.toLocaleDateString('en-GB', { month: 'short' }).slice(0, 3);
-        m.style.left = Math.floor((lead + i) / 7) / weeks * 100 + '%';
-        months.push(m);
-      }
     }
-    box.replaceChildren(...cells); $('months').replaceChildren(...months);
-    const left = L.daysBetween(key, `${year}-12-31`) + 1;
-    const golden = Object.keys(state.days).filter((k) => k.startsWith(year) && state.days[k].gold).length;
-    $('daysLeft').textContent = left; $('daysLeftWord').textContent = left === 1 ? 'day' : 'days'; $('daysLeft').parentNode.title = `Golden days in ${year}, and days left in it`;
-    $('goldDays').textContent = golden;
-    drawDay(key);
+    box.replaceChildren(...cells);
   }
+  // The words of a square are made when a pointer reaches it.
+  $('days').addEventListener('pointerover', (e) => { if (e.target.dataset.day) e.target.title = dayWords(e.target.dataset.day); });
   $('days').onclick = (e) => { if (e.target.dataset.day) drawDay(e.target.dataset.day); };
   function drawBar() {
     const key = today(), p = L.progress(state, key), left = L.open(state, key).length;
@@ -208,8 +220,9 @@
     $('combo').querySelector('i').style.width = `${left / L.COMBO_MS * 100}%`;
   }
   function mood() {
-    const d = L.dread(state, now()), clean = !L.open(state, today()).length;
-    document.documentElement.style.setProperty('--dread', d.toFixed(3));
+    const d = dread = L.dread(state, now()), clean = !L.open(state, today()).length;
+    // Setting it styles the whole page again, even when the number stays the same.
+    if (dreadSet !== d.toFixed(2)) document.documentElement.style.setProperty('--dread', dreadSet = d.toFixed(2));
     document.body.classList.toggle('clean', clean);
     Fx.mood(d, clean);
     Sound.mood(sceneOpen ? 0 : d, !sceneOpen && d > 0 && L.msLeft(now()) < 36e5, sceneOpen ? 0 : L.progress(state, today()));
@@ -246,9 +259,9 @@
     b.classList.add('holding');
     Sound.charge(HOLD_MS / 1000);
     buzz([10, 90, 15, 75, 22, 60, 30, 45, 40, 30, 60, 20, 80]);
-    const from = performance.now();
+    const from = performance.now(), r = b.getBoundingClientRect();
     const sparks = setInterval(() => {
-      const r = b.getBoundingClientRect(), k = Math.min(1, (performance.now() - from) / HOLD_MS);
+      const k = Math.min(1, (performance.now() - from) / HOLD_MS);
       for (let i = 0; i < 1 + k * 4; i++) Fx.charge(r.left + r.width / 2, r.top + r.height / 2, k);
       Fx.shake(k * 2.2);
     }, 30);
@@ -319,7 +332,7 @@
       });
       if (big) splash($('crit'), got.crit + 'x', 'Critical', 1300);
       const all = state.habits.flatMap((h) => L.leaves(h)), name = all.find((t) => t.id === id).name;
-      say(Math.random() < .3 ? `${name}. Done.` : Words.win());
+      say(Math.random() < .3 ? `${name}. Done.` : Words.win(state.quotes) || `${name}. Done.`);
     }, 90);
     const clearAt = big ? 1250 : 800;
     if (got.cleared) setTimeout(() => clearCard(got.cleared), clearAt);
@@ -531,14 +544,14 @@
     for (const el of $('editRows').querySelectorAll('.grip')) {
       const from = was.get(el.dataset.id) - el.getBoundingClientRect().top;
       if (!from || el.dataset.id === (lifted && lifted.item.id)) continue;
-      const row = [el, el.nextSibling, el.nextSibling.nextSibling, ...(el.nextSibling.matches('.sub') ? [el.nextSibling.nextSibling.nextSibling] : [])];
+      const row = [el, el.nextSibling, ...(el.nextSibling.matches('.sub') ? [el.nextSibling.nextSibling, el.nextSibling.nextSibling.nextSibling] : [])];
       row.forEach((x) => x.animate([{ transform: `translateY(${from}px)` }, { transform: 'none' }], { duration: 160, easing: 'ease-out' }));
     }
   }
   let lifted = null;
   // The list holds the pointer, because the rows are drawn anew while they move.
   function lift(e, item, isCat) {
-    const list = $('editRows'), box = $('editor');
+    const list = $('editRows'), box = $('editor').querySelector('.body');
     lifted = { item, y: e.clientY };
     list.setPointerCapture(e.pointerId);
     if (isCat) {
@@ -553,7 +566,7 @@
     list.onpointerup = list.onpointercancel = drop;
     (function follow() {
       if (!lifted) return;
-      requestAnimationFrame(follow);
+      list.ownerDocument.defaultView.requestAnimationFrame(follow);
       const r = box.getBoundingClientRect(), y = lifted.y;
       if (y < r.top + 46) box.scrollTop -= 9; else if (y > r.bottom - 46) box.scrollTop += 9;
       const above = (items) => items.filter((x) => x !== item && middle(gripOf(x)) < y).length;
@@ -566,7 +579,7 @@
     const list = $('editRows'), { item } = lifted;
     lifted = null;
     list.onpointermove = list.onpointerup = list.onpointercancel = null;
-    list.classList.remove('folded'); list.style.paddingTop = $('editor').style.height = '';
+    list.classList.remove('folded'); list.style.paddingTop = $('editor').querySelector('.body').style.height = '';
     drawEditor();
     const el = gripOf(item);
     el.focus({ preventScroll: true }); el.scrollIntoView({ block: 'nearest' });
@@ -576,64 +589,184 @@
       const li = document.createElement('li'), week = document.createElement('div');
       week.className = 'week';
       [1, 2, 3, 4, 5, 6, 0].forEach((d) => {
-        const b = button(['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d], '', () => {
+        const day = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][d], b = button(day[0], '', () => {
           h.week = h.week.includes(d) ? h.week.filter((x) => x !== d) : [...h.week, d];
           b.setAttribute('aria-pressed', h.week.includes(d));
         });
-        b.setAttribute('aria-pressed', h.week.includes(d));
+        b.setAttribute('aria-pressed', h.week.includes(d)); b.title = day; b.setAttribute('aria-label', day);
         week.append(b);
       });
-      li.append(grip(h, true), nameField(h, 'cat', 'Category'), button('Remove', '', () => { draft.splice(i, 1); drawEditor(); }), week);
-      if (!h.subs.length) li.append(document.createElement('span'), note(), scoreField(h), document.createElement('span'));
-      h.subs.forEach((t, j) => li.append(grip(t), nameField(t, 'sub', 'Subtask'), scoreField(t), button('Remove', '', () => { h.subs.splice(j, 1); drawEditor(); })));
-      li.append(button('Add a subtask', 'more', () => {
+      const top = document.createElement('div'), sign = (text, name, title, go) => { const b = button(text, name, go); b.title = title; b.setAttribute('aria-label', title); return b; };
+      top.className = 'top';
+      top.append(nameField(h, 'cat', 'Category'), week, sign('+', 'more', 'Add a subtask', () => {
         h.subs.push({ id: newId(), name: '' }); drawEditor();
         [...$('editRows').children[i].querySelectorAll('.sub')].pop().focus();
-      }));
+      }), sign('×', 'x', 'Remove the category', () => { draft.splice(i, 1); drawEditor(); }));
+      li.append(grip(h, true), top);
+      if (!h.subs.length) li.append(document.createElement('span'), note(), scoreField(h), document.createElement('span'));
+      h.subs.forEach((t, j) => li.append(grip(t), nameField(t, 'sub', 'Subtask'), scoreField(t), sign('×', 'x', 'Remove', () => { h.subs.splice(j, 1); drawEditor(); })));
       return li;
     }));
     if (lifted) { const el = gripOf(lifted.item); el.classList.add('held'); el.nextSibling.classList.add('held'); }
   }
-  Tablets.onedit = () => { draft = structuredClone(state.habits); drawEditor(); $('editor').showModal(); $('editor').scrollTop = 0; };
+  Tablets.onedit = () => { draft = structuredClone(state.habits); drawEditor(); openPane($('editor')); $('editor').querySelector('.body').scrollTop = 0; };
+
+  // ---- Panes: settings, the editor and the pairing code ----
+  const VERSION = '0.1.0', AK = 'M58.75,162.82l-15,4.02s15-4.02,15.01-107.55l7.54,12.85c14.7,25.06,32.58,79.93-7.54,90.68Z M83.62,101.66s14.18,24.28,5.13,42.76l24.87-50.8-14.21-24.21-15.79,32.25Z M141.25,37.18c-52.5,14.07-35.18,43.04-27.63,56.44,27.63-56.44,42.63-60.46,42.63-60.46l-15,4.02Z M141.25 140.71 88.75 51.25 58.75 59.29 111.25 148.75 141.25 140.71Z';
+  for (const d of document.querySelectorAll('dialog')) {
+    for (const b of d.querySelectorAll('.shut, .cancel')) b.onclick = () => d.close();
+    if (d.querySelector('footer')) d.querySelector('footer').insertAdjacentHTML('afterbegin', `<div class="credit"><svg viewBox="43.75 33.16 112.5 133.68" aria-hidden="true"><path d="${AK}"/></svg><p>HabitHell ${VERSION} by Antreas Kouloumis<a href="https://www.antreaskouloumis.com" target="_blank" rel="noopener">antreaskouloumis.com</a></p></div>`);
+  }
+  // The Windows app shows a pane as a real window. The element moves there and back, so everything tied to it keeps working.
+  function openPane(d) {
+    const open = ['settings', 'editor', 'pair'].map($).find((x) => x.open);
+    if (open) open.close();
+    const win = onPc ? window.open('', '_blank') : null;
+    if (!win) { d.showModal(); return; }
+    away = win;
+    win.document.head.innerHTML = `<base href="${location.origin}/"><link rel="stylesheet" href="style.css">`;
+    win.document.body.className = 'window';
+    win.document.body.append(d);
+    d.show(); d.focus();
+    // As tall as what is in it
+    const fit = () => {
+      if (!d.open || !win.document.querySelector('link').sheet) return;
+      const body = d.querySelector('.body'), at = body.scrollTop;
+      d.style.height = 'auto'; const tall = d.offsetHeight; d.style.height = ''; body.scrollTop = at;
+      phone.fitPane({ settings: 680, editor: 548, pair: 328 }[d.id], tall);
+    };
+    win.document.querySelector('link').onload = fit;
+    win.addEventListener('resize', fit);
+    const grown = new win.MutationObserver(() => { if (!lifted) fit(); });
+    grown.observe(d, { childList: true, subtree: true });
+    win.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); d.close(); } });
+    const back = () => { grown.disconnect(); document.body.append(d); if (away === win) away = null; win.close(); };
+    d.addEventListener('close', back, { once: true });
+    win.addEventListener('pagehide', () => { if (d.open) d.close(); });
+  }
+  // The pages of the settings, with their names on the left. The arrow keys move between them.
+  const tabs = [...document.querySelectorAll('#settings [role=tab]')];
+  function turnTo(tab) {
+    for (const t of tabs) {
+      t.setAttribute('aria-selected', t === tab); t.tabIndex = t === tab ? 0 : -1;
+      $(t.getAttribute('aria-controls')).classList.toggle('on', t === tab);
+    }
+  }
+  for (const t of tabs) {
+    t.onclick = () => turnTo(t);
+    t.onkeydown = (e) => {
+      const step = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[e.key], all = tabs.filter((x) => !x.hidden);
+      if (!step) return;
+      e.preventDefault();
+      const next = all[(all.indexOf(t) + step + all.length) % all.length];
+      turnTo(next); next.focus();
+    };
+  }
+  // Switches and fields only count once they are saved. `was` is what they said when the window opened.
+  const read = () => ({
+    sound: $('sound').checked, bubble: $('bubble').checked, nags: $('nags').checked, startup: $('startup').checked, big: $('big').checked,
+    place: JSON.stringify({ corner: $('corner').value, x: Math.round($('padX').value) || 0, y: Math.round($('padY').value) || 0 }),
+  });
+  const freePlace = () => { $('padX').disabled = $('padY').disabled = $('corner').value === 'Free'; };
+  let was = null, quotes = null, quotesWere = '';
+  // The quotes at the top of the page, each in a field that grows with its text.
+  function drawQuotes() {
+    for (const [id, list] of [['quoteDrive', quotes.drive], ['quoteWin', quotes.win]]) {
+      $(id).replaceChildren(...list.map((q) => {
+        const li = document.createElement('li'), field = document.createElement('textarea'), x = button('×', 'x', () => { list.splice(list.indexOf(q), 1); li.remove(); });
+        field.value = q.text; field.rows = 1; field.maxLength = Words.MAX; field.placeholder = 'New quote'; field.setAttribute('aria-label', 'Quote');
+        field.oninput = () => { q.text = field.value; };
+        field.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); field.blur(); } };
+        x.title = 'Remove'; x.setAttribute('aria-label', 'Remove this quote');
+        li.append(field, x);
+        if (q.when) { const when = document.createElement('small'); when.textContent = 'Only while a habit with one of these words is open: ' + q.when.join(', '); li.append(when); }
+        return li;
+      }));
+    }
+  }
+  const tidyQuotes = () => Object.fromEntries(['drive', 'win'].map((kind) => [kind, quotes[kind].map((q) => ({ ...q, text: q.text.replace(/\s+/g, ' ').trim() })).filter((q) => q.text)]));
+  // New ones start at the top of their list.
+  for (const [id, kind, list] of [['addDrive', 'drive', 'quoteDrive'], ['addWin', 'win', 'quoteWin']]) {
+    $(id).onclick = () => { quotes[kind].unshift({ text: '' }); drawQuotes(); $(list).querySelector('textarea').focus(); };
+  }
+  $('resetQuotes').onclick = () => { quotes = Words.fresh(); drawQuotes(); $('quotes').scrollTop = 0; };
+  function keepQuotes() {
+    const next = tidyQuotes(), text = JSON.stringify(next);
+    if (text === quotesWere) return;
+    quotesWere = text;
+    const at = L.after(now(), state.quotes && state.quotes.at);
+    // The originals are not stored, so new ones that come with an update show up.
+    state.quotes = text === JSON.stringify(Words.fresh()) ? { at } : { ...next, at };
+    save(); say(guilt());
+  }
+  function openSettings() {
+    if ($('settings').open) return;
+    $('sound').checked = Sound.isOn();
+    if (phone) $('bubble').checked = phone.bubble();
+    if (onPc) {
+      const { corner, x, y } = phone.place();
+      $('corner').value = corner; $('padX').value = x; $('padY').value = y; freePlace();
+      $('startup').checked = phone.startup(); $('big').checked = phone.big();
+    } else if (phone) $('nags').checked = phone.nags();
+    quotes = { ...Words.fresh(), ...structuredClone(state.quotes) };
+    drawQuotes(); quotesWere = JSON.stringify(tidyQuotes());
+    was = read(); turnTo(tabs[0]); $('quotes').scrollTop = 0;
+    openPane($('settings'));
+  }
+  function keepSettings() {
+    const next = read(), old = was, changed = (name) => next[name] !== old[name];
+    was = next;
+    keepQuotes();
+    if (changed('sound')) {
+      Sound.setOn(next.sound);
+      try { localStorage.setItem(KEY + '.quiet', next.sound ? '0' : '1'); } catch { /* storage is off */ }
+    }
+    if (changed('bubble')) phone.setBubble(next.bubble);
+    if (changed('nags')) phone.setNags(next.nags);
+    if (changed('startup')) phone.setStartup(next.startup);
+    if (changed('place')) phone.setPlace(JSON.parse(next.place));
+    if (changed('big')) phone.setBig(next.big);
+  }
+  $('corner').onchange = freePlace;
+  $('gear').onclick = openSettings;
+  $('toEditor').onclick = () => { keepSettings(); Tablets.onedit(); };
+  $('settings').querySelector('form').onsubmit = keepSettings;
+
   $('add').onclick = () => {
     draft.push({ id: newId(), name: '', week: L.ALL_WEEK.slice(), subs: [] });
     drawEditor();
     $('editRows').lastChild.querySelector('.cat').focus();
   };
-  // Save and a click outside both keep the changes. Escape throws them away.
+  // Save and a click outside both keep the changes. Cancel, the cross and Escape throw them away.
   function keepDraft() {
     const before = state.habits;
     state.habits = draft.map((h) => ({
       ...h, name: h.name.trim(), worth: L.worth(h), subs: h.subs.map((t) => ({ ...t, name: t.name.trim(), worth: L.worth(t) })).filter((t) => t.name),
     })).filter((h) => h.name);
-    if (!L.same(before, state.habits)) state.habitsAt = now();
+    if (!L.same(before, state.habits)) state.habitsAt = L.after(now(), state.habitsAt);
     L.settle(state, today(), now());
     save(); drawAll();
   }
   $('editor').querySelector('form').onsubmit = keepDraft;
   // Only a press that starts on the backdrop counts, so dragging a text selection out is safe.
-  $('editor').addEventListener('pointerdown', (e) => {
-    const r = $('editor').getBoundingClientRect();
+  for (const [d, keep] of [[$('editor'), keepDraft], [$('settings'), keepSettings]]) d.addEventListener('pointerdown', (e) => {
+    const r = d.getBoundingClientRect();
     const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
-    if (e.target === $('editor') && !inside) { e.preventDefault(); keepDraft(); $('editor').close(); }
+    if (e.target === d && !inside) { e.preventDefault(); keep(); d.close(); }
   });
 
   // ---- Buttons and test lab ----
   let quiet = false;
   try { quiet = localStorage.getItem(KEY + '.quiet') === '1'; } catch { /* storage is off */ }
-  const drawSound = () => { $('sound').textContent = Sound.isOn() ? 'Sound on' : 'Sound off'; };
-  Sound.setOn(!quiet); drawSound();
-  $('sound').onclick = () => {
-    Sound.setOn(!Sound.isOn()); drawSound();
-    try { localStorage.setItem(KEY + '.quiet', Sound.isOn() ? '0' : '1'); } catch { /* storage is off */ }
-  };
+  Sound.setOn(!quiet);
   const syncLabTime = () => { const d = new Date(now()); $('labTime').value = d.getHours() * 60 + d.getMinutes(); };
   $('labToggle').onclick = () => {
+    keepSettings();
     clearTimeout(downTimer);
     if (!lab) { save(); lab = true; } else { lab = false; offset = 0; state = load(); }
     $('lab').hidden = !lab;
-    $('labToggle').children[0].textContent = lab ? 'Leave the test lab' : 'Test lab';
-    $('menu').hidePopover();
+    $('labToggle').textContent = lab ? 'Leave' : 'Open';
+    $('settings').close();
     syncLabTime(); drawAll();
   };
   $('labTime').oninput = () => {
@@ -654,15 +787,16 @@
   $('labClear').onclick = () => { delete state.days[today()]; state.combo = { n: 0, until: 0 }; drawAll(); };
 
   // ---- The Android app ----
+  let sure = 0;
   function drawPhone() {
-    $('bubble').textContent = phone.bubble() ? 'Bubble on' : 'Bubble off';
-    if (onPc) {
-      $('startup').textContent = phone.startup() ? 'Starts with Windows' : 'Start with Windows';
-      $('big').textContent = phone.big() ? 'Small panel' : 'Big window';
-    } else $('nags').textContent = phone.nags() ? 'Reminders on' : 'Reminders off';
+    $('bubbleRow').children[0].textContent = onPc ? 'Tab on the screen' : 'Bubble';
+    if (onPc) document.body.classList.toggle('barred', !phone.big());
     const other = onPc ? 'phone' : 'PC', on = onPc ? linkOn : JSON.parse(phone.status() || '{}').on;
-    $('link').children[0].textContent = phone.link() ? `Disconnect ${other}` : `Connect ${other}`;
-    $('link').children[1].textContent = !phone.link() ? 'Keeps the same days and habits on both.' : on ? `Your ${other} is connected.` : `Waiting for your ${other}. Changes are kept until it is back.`;
+    clearTimeout(sure); sure = 0;
+    $('link').textContent = phone.link() ? 'Disconnect' : `Connect ${other}`;
+    $('linkTab').querySelector('span').textContent = onPc ? 'Phone app' : 'PC';
+    $('pageLink').setAttribute('aria-label', onPc ? 'Phone app' : 'PC');
+    $('linkInfo').textContent = !phone.link() ? 'Keeps the same days and habits on both.' : on ? `Your ${other} is connected.` : `Waiting for your ${other}. Changes are kept until it is back.`;
   }
   function joinPhone() {
     if (sync) sync.stop();
@@ -679,43 +813,40 @@
   }
   function showCode() {
     const host = phone.relay();
-    $('pair').showModal();
+    openPane($('pair'));
     $('code').hidden = !host;
     if (!host) { $('pairHelp').textContent = 'There is no relay yet. Pair your phone with LaunchWick once, then open this again.'; return; }
-    $('pairHelp').textContent = 'On your phone, open the HabitHell menu, tap Connect PC and point it here.';
+    $('pairHelp').textContent = 'On your phone, open the settings of HabitHell, tap Connect PC and point it here.';
     const wait = Sync.offer(host, (link) => { phone.setLink(JSON.stringify(link)); $('pair').close(); joinPhone(); say('Your phone is connected. It knows everything now.'); });
     Qr.draw($('code'), wait.code);
     $('pair').addEventListener('close', wait.stop, { once: true });
   }
   if (phone) {
-    for (const id of ['bubble', 'link', ...(onPc ? ['startup', 'big'] : ['nags'])]) $(id).hidden = false;
-    $('bubble').onclick = () => phone.setBubble(!phone.bubble());
-    $('nags').onclick = () => phone.setNags(!phone.nags());
-    $('startup').onclick = () => phone.setStartup(!phone.startup());
-    $('big').onclick = () => { $('menu').hidePopover(); phone.setBig(!phone.big()); };
+    for (const id of ['bubbleRow', 'linkTab', ...(onPc ? ['startupRow', 'place'] : ['nagsRow'])]) $(id).hidden = false;
     $('link').onclick = () => {
-      $('menu').hidePopover();
-      if (!phone.link()) { if (onPc) showCode(); else phone.scan(); return; }
-      if (!confirm(`Disconnect your ${onPc ? 'phone' : 'PC'}? Both keep the days they have.`)) return;
+      if (!phone.link()) { keepSettings(); if (onPc) showCode(); else { $('settings').close(); phone.scan(); } return; }
+      // The second press within four seconds does it
+      if (!sure) { $('link').textContent = 'Press again'; $('linkInfo').textContent = 'Both keep the days they have.'; sure = setTimeout(drawPhone, 4000); return; }
       if (!onPc) { phone.forget(); return; }
       if (sync) { const old = sync; sync = null; old.forget(); }
       phone.setLink(''); joinPhone();
     };
     if (onPc) {
       joinPhone();
-      // The page runs on behind the closed panel, so the bubble gets a fresh count every minute.
+      // The page runs on behind the folded tab, so the tab gets a fresh count every minute.
       setInterval(tellShell, 6e4);
-      addEventListener('keydown', (e) => { if (e.key === 'Escape' && !document.querySelector('dialog[open], :popover-open') && !window.HabitHell.back()) phone.hide(); });
+      addEventListener('keydown', (e) => { if (e.key === 'Escape' && !document.querySelector('dialog[open]') && !window.HabitHell.back()) phone.hide(); });
     } else drawPhone();
   }
   window.HabitHell = {
     drawPhone,
     say,
+    settings: openSettings,
     // Back closes what is open. False when nothing was.
     back() {
       if ($('editor').open) { keepDraft(); $('editor').close(); return true; }
       if ($('pair').open) { $('pair').close(); return true; }
-      if ($('menu').matches(':popover-open')) { $('menu').hidePopover(); return true; }
+      if ($('settings').open) { keepSettings(); $('settings').close(); return true; }
       const scene = ['gold', 'death'].find((id) => !$(id).hidden);
       if (scene) $(scene + 'Close').click();
       return !!scene;
@@ -727,9 +858,9 @@
   function beat() {
     lastBeat = performance.now();
     if (sceneOpen) return;
-    const d = L.dread(state, now());
+    const d = dread;
     Back.beat(.3 + d * .7); Fire.beat(.4 + d * .6); Tablets.kick(.06 + d * .16);
-    replay($('streak'), 'thump'); replay($('line'), 'thump'); replay($('combo').querySelector('b'), 'thump');
+    replayAll([$('streak'), $('line'), $('combo').querySelector('b')], 'thump');
   }
   Sound.onbeat = beat;
   function second() {
@@ -742,7 +873,7 @@
       drawCombo();
     }
     // The sound drives the pulse. Without sound the same heartbeat runs silently.
-    const d = L.dread(state, now());
+    const d = dread = L.dread(state, now());
     if (d > .12 && performance.now() - lastBeat > (Sound.context() ? 1700 : (1.25 - d * .75) * 1000)) beat();
     if (++moods % 20 === 0) mood();
     if (moods % 140 === 0 && !hold) say(guilt());
@@ -755,8 +886,9 @@
     const dt = Math.min(.033, (t - prev) / 1000 || 0); prev = t;
     shown.v += ((shown.target - shown.fill) * 190 - shown.v * 13) * dt;
     shown.fill += shown.v * dt;
-    $('fill').style.transform = `scaleY(${Math.max(0, Math.min(1, shown.fill))})`;
-    const d = L.dread(state, now()), saved = document.body.classList.contains('clean') ? 1 : 0;
+    const fill = `scaleY(${Math.max(0, Math.min(1, shown.fill)).toFixed(4)})`;
+    if (fill !== wasFill) $('fill').style.transform = wasFill = fill;
+    const d = dread, saved = document.body.classList.contains('clean') ? 1 : 0;
     holy += (saved - holy) * (1 - Math.exp(-1.6 * dt));
     Gaze.draw(t, dt);
     Back.draw(t, dt, clockText || '00:00:00', Gaze.look, d, holy);
@@ -764,7 +896,8 @@
     Tablets.draw(dt, Gaze.look);
     // The year lies at your feet and looks up at the pointer.
     $('past').style.transform = `perspective(1100px) rotateX(${(9 + Gaze.look.y * 9).toFixed(2)}deg) rotateY(${(Gaze.look.x * 5).toFixed(2)}deg)`;
-    $('percent').style.transform = `translateY(${-Fire.level().toFixed(1)}px)`;
+    const level = `translateY(${-Fire.level().toFixed(1)}px)`;
+    if (level !== wasPercent) $('percent').style.transform = wasPercent = level;
   })(0);
 
   document.addEventListener('visibilitychange', () => {
@@ -781,6 +914,6 @@
   if (phone) Sound.start();
 
   if (today() < state.lastSeen) state.lastSeen = today();
-  Stone.plate($('past'), { shift: 300, radius: 16, rim: .45, depth: 6, tone: Stone.GREY });
+  Stone.plate($('past'), { shift: 300, radius: 16, rim: .45, depth: 11, tone: Stone.GREY, shadow: 70 });
   save(); drawAll(); second(); Fx.start();
 })();

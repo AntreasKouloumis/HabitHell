@@ -1,34 +1,57 @@
 using System.Diagnostics;
+using System.Drawing.Drawing2D;
+using System.Drawing.Text;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using Microsoft.Web.WebView2.Core;
 
 namespace HabitHell;
 
-/// <summary>The page in a narrow panel beside the bubble, or in a big window. Closing it only hides it, so the sync runs on.</summary>
+/// <summary>
+/// One window that folds like LaunchWick: a small tab in a corner of the screen, and the page under the same header when it is unfolded.
+/// The page can also fill a big window. Folding only hides the page, so the sync runs on.
+/// </summary>
 class Panel : Form
 {
-    // Names under .test never exist on the internet, so nothing can answer in place of the packed files
     const string Home = "https://habithell.test/";
-    static readonly Color Room = Color.FromArgb(8, 5, 6);
+    // Folded size shared with LaunchWick
+    const int FoldedWidth = 200, HeadHeight = 32, OpenWidth = 410, OpenHeight = 860;
+    static readonly Color Room = Color.FromArgb(8, 5, 6), Paper = Color.FromArgb(20, 13, 14), Line = Color.FromArgb(74, 42, 34), Bone = Color.FromArgb(246, 238, 228),
+        Ash = Color.FromArgb(179, 164, 160), Fire = Color.FromArgb(255, 90, 31), Gold = Color.FromArgb(255, 197, 61), CloseHover = Color.FromArgb(196, 43, 28);
+    static readonly string IconFont = Has("Segoe Fluent Icons") ? "Segoe Fluent Icons" : "Segoe MDL2 Assets",
+        TextFont = Has("Segoe UI Variable Text Semibold") ? "Segoe UI Variable Text Semibold" : "Segoe UI Semibold";
     readonly Shell shell;
-    // The browser itself, without the ready-made control: that one does not tell the page when the panel closes
+    readonly Image mark = Image.FromStream(typeof(Panel).Assembly.GetManifestResourceStream("web/icon.png")!);
+    readonly ToolTip tips = new();
+    readonly System.Windows.Forms.Timer second = new() { Interval = 1000 }, frames = new() { Interval = 15 };
     CoreWebView2Controller? web;
-    bool big;
-    long closed = -10000;
+    Pane? pane;
+    Brief? brief;
+    string left = "", tip = "";
+    long beating;
+    bool open, big, quietly = true;
+    int hover, pressed; // 1 the fold button, 2 the close button, 3 the gear
 
     public Panel(Shell shell)
     {
         this.shell = shell;
         Text = "HabitHell";
         Icon = Shell.AppIcon();
-        BackColor = Room;
+        BackColor = Paper;
         StartPosition = FormStartPosition.Manual;
         FormBorderStyle = FormBorderStyle.None;
+        ShowInTaskbar = false; // it stays on all day, so its place is beside the clock
+        MinimizeBox = false; // nothing on the taskbar could bring it back
+        AutoScaleMode = AutoScaleMode.None;
+        DoubleBuffered = true;
         TopMost = true;
+        ContextMenuStrip = shell.Menu();
+        second.Tick += (_, _) => Look();
+        frames.Tick += (_, _) => { if (Environment.TickCount64 - beating > 700) frames.Stop(); Invalidate(MarkSpot); };
+        second.Start();
     }
 
-    public bool JustClosed => Environment.TickCount64 - closed < 300;
+    static bool Has(string font) { using var all = new InstalledFontCollection(); return all.Families.Any(f => f.Name == font); }
 
     // ---------- the page ----------
 
@@ -38,7 +61,7 @@ class Panel : Form
         {
             var options = new CoreWebView2EnvironmentOptions("--autoplay-policy=no-user-gesture-required");
             var environment = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Program.Folder, "WebView"), options);
-            web = await environment.CreateCoreWebView2ControllerAsync(Handle); // the page starts behind the closed panel
+            web = await environment.CreateCoreWebView2ControllerAsync(Handle); // the page starts behind the folded tab
         }
         catch (WebView2RuntimeNotFoundException)
         {
@@ -48,8 +71,7 @@ class Panel : Form
             return;
         }
         web.DefaultBackgroundColor = Room;
-        web.Bounds = ClientRectangle;
-        web.IsVisible = Visible;
+        LayWeb();
         var core = web.CoreWebView2;
         core.Settings.AreDefaultContextMenusEnabled = false;
         core.Settings.AreBrowserAcceleratorKeysEnabled = false;
@@ -59,13 +81,33 @@ class Panel : Form
         core.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);
         core.WebResourceRequested += (_, e) => Serve(core, e);
         core.NavigationStarting += (_, e) => { if (!e.Uri.StartsWith(Home)) e.Cancel = true; };
-        core.NewWindowRequested += (_, e) => e.Handled = true;
+        core.NewWindowRequested += OpenPane;
         core.WebMessageReceived += (_, e) => Handle_(e.WebMessageAsJson);
         await core.AddScriptToExecuteOnDocumentCreatedAsync(Bridge());
         core.Navigate(Home + "index.html");
     }
 
-    static void Serve(CoreWebView2 core, CoreWebView2WebResourceRequestedEventArgs e)
+    /// <summary>Settings and the editor ask for a window of their own.</summary>
+    async void OpenPane(object? sender, CoreWebView2NewWindowRequestedEventArgs e)
+    {
+        e.Handled = true;
+        if (e.Uri != "about:blank") { Visit(e.Uri); return; }
+        using var wait = e.GetDeferral();
+        pane?.Dispose();
+        var next = pane = new Pane(this);
+        e.NewWindow = await next.Start(web!.CoreWebView2.Environment);
+        next.FormClosed += (_, _) => { if (pane == next) pane = null; };
+    }
+
+    /// <summary>The only address the app opens in the browser.</summary>
+    public static void Visit(string uri)
+    {
+        if (uri.StartsWith("https://www.antreaskouloumis.com")) Process.Start(new ProcessStartInfo(uri) { UseShellExecute = true });
+    }
+
+    public void ShowSettings() { if (web != null) _ = web.CoreWebView2.ExecuteScriptAsync("HabitHell.settings()"); }
+
+    public static void Serve(CoreWebView2 core, CoreWebView2WebResourceRequestedEventArgs e)
     {
         if (!e.Request.Uri.StartsWith(Home)) return;
         string name = new Uri(e.Request.Uri).AbsolutePath.TrimStart('/');
@@ -76,7 +118,7 @@ class Panel : Form
             : core.Environment.CreateWebResourceResponse(file, 200, "OK", $"Content-Type: {type}\nCache-Control: no-store");
     }
 
-    string Values() => JsonSerializer.Serialize(new { bubble = shell.Settings.Bubble, startup = Startup.On, big, link = shell.Settings.GetLink(), relay = Settings.Relay() });
+    string Values() => JsonSerializer.Serialize(new { bubble = shell.Settings.Bubble, place = new { corner = shell.Settings.Corner, x = shell.Settings.PadX, y = shell.Settings.PadY }, startup = Startup.On, big, link = shell.Settings.GetLink(), relay = Settings.Relay() });
 
     /// <summary>The same object the Android app gives the page. It answers at once from a copy of the settings.</summary>
     string Bridge() => $$"""
@@ -84,9 +126,9 @@ class Panel : Form
           const v = {{Values()}}, send = (name, value) => chrome.webview.postMessage({ name, value });
           const set = (name) => (value) => { v[name] = value; send(name, value); if (window.HabitHell) HabitHell.drawPhone(); };
           return {
-            kind: () => 'pc', buzz() {}, day: (s) => send('day', s), hide: () => send('hide', ''), relay: () => v.relay,
+            kind: () => 'pc', buzz() {}, day: (s) => send('day', s), hide: () => send('hide', ''), fitPane: (width, height) => send('pane', { width, height }), relay: () => v.relay,
             bubble: () => v.bubble, setBubble: set('bubble'), startup: () => v.startup, setStartup: set('startup'),
-            big: () => v.big, setBig: set('big'), link: () => v.link, setLink: set('link'),
+            big: () => v.big, setBig: set('big'), place: () => v.place, setPlace: set('place'), link: () => v.link, setLink: set('link'),
             tell(next) { Object.assign(v, next); if (window.HabitHell) HabitHell.drawPhone(); },
           };
         })();
@@ -106,85 +148,259 @@ class Panel : Form
             case "startup": Startup.On = value.GetBoolean(); break;
             case "link": shell.Settings.SetLink(value.GetString()!); break;
             case "big": SetBig(value.GetBoolean()); break;
-            case "hide": Hide(); break;
+            case "hide": Fold(); break;
+            case "pane": pane?.Fit(value.GetProperty("width").GetInt32(), value.GetProperty("height").GetInt32(), Area); break;
+            case "place": MoveTo(value.GetProperty("corner").GetString()!, value.GetProperty("x").GetInt32(), value.GetProperty("y").GetInt32()); break;
         }
     }
 
-    // ---------- the window ----------
+    // ---------- the header, which is the whole tab when folded ----------
 
-    public void Open(Rectangle? bubble)
+    int S(float v) => (int)MathF.Round(v * DeviceDpi / 96);
+    int Head => big ? 0 : S(HeadHeight);
+    Rectangle CloseSpot => new(ClientSize.Width - S(14 + 31), S(3), S(30), S(26));
+    Rectangle FoldSpot => new(ClientSize.Width - S(14 + 63), S(3), S(30), S(26));
+    Rectangle GearSpot => new(ClientSize.Width - S(14 + 95), S(3), S(30), S(26));
+    Rectangle MarkSpot => new(S(10), 0, S(32), S(HeadHeight));
+
+    public void Set(Brief? next) { brief = next; Look(); Invalidate(); }
+
+    void Look()
     {
-        if (!big) Place(bubble);
+        var now = DateTime.Now;
+        int minutes = (int)Math.Ceiling((now.Date.AddDays(1) - now).TotalMinutes);
+        left = minutes >= 60 ? $"{minutes / 60}h" : $"{minutes}m";
+        // One heartbeat a minute, harder toward midnight
+        if (now.Second == 0 && brief is { Open: > 0, Dread: > 0.3f } && Visible && !big) { beating = Environment.TickCount64; frames.Start(); }
+        Tip();
+    }
+
+    void Tip()
+    {
+        string next = hover == 1 ? open ? "Fold" : "Unfold" : hover == 2 ? "Close HabitHell" : hover == 3 ? "Settings"
+            : brief == null ? "HabitHell" : brief.Open == 0 ? "Every habit is done" : $"{brief.Open} open, {left} left";
+        if (next != tip) tips.SetToolTip(this, tip = next);
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        base.OnPaint(e);
+        if (big) return;
+        var g = e.Graphics;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+        float beat = Math.Clamp((Environment.TickCount64 - beating) / 700f, 0, 1), size = S(20) * (1 + 0.3f * (brief?.Dread ?? 0) * MathF.Abs(MathF.Sin(beat * MathF.PI * 2)));
+        g.DrawImage(mark, S(26) - size / 2, S(16) - size / 2, size, size);
+        using var bold = new Font(TextFont, 9.5f * DeviceDpi / 72, GraphicsUnit.Pixel);
+        const TextFormatFlags middle = TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine;
+        int x = S(40), wide = TextRenderer.MeasureText(g, "HabitHell", bold, Size.Empty, middle).Width;
+        TextRenderer.DrawText(g, "HabitHell", bold, new Rectangle(x, 0, wide, S(HeadHeight)), Bone, middle);
+        x += wide + S(6);
+        bool clean = brief is { Open: 0 };
+        if (brief != null && !clean)
+        {
+            using var small = new Font(TextFont, S(11), GraphicsUnit.Pixel);
+            string text = open ? $"{brief.Open} open, {left} left" : brief.Open.ToString();
+            int pill = Math.Max(S(16), TextRenderer.MeasureText(g, text, small, Size.Empty, middle).Width + S(8));
+            using var back = new SolidBrush(Fire);
+            using var shape = new GraphicsPath();
+            int high = S(16), top = (S(HeadHeight) - high) / 2;
+            shape.AddArc(x, top, high, high, 90, 180);
+            shape.AddArc(x + pill - high, top, high, high, 270, 180);
+            shape.CloseFigure();
+            g.FillPath(back, shape);
+            TextRenderer.DrawText(g, text, small, new Rectangle(x, top, pill, high), Room, middle | TextFormatFlags.HorizontalCenter);
+        }
+        if (open) Button(g, GearSpot, "\uE713", hover == 3 ? Line : null);
+        Button(g, FoldSpot, open ? "\uE70D" : "\uE70E", hover == 1 ? Line : null);
+        Button(g, CloseSpot, "\uE8BB", hover == 2 ? CloseHover : null);
+        // The day fills up along the lower edge
+        int thick = S(2);
+        using var track = new SolidBrush(Line);
+        using var done = new SolidBrush(clean ? Gold : Fire);
+        g.SmoothingMode = SmoothingMode.None;
+        g.FillRectangle(track, 0, S(HeadHeight) - thick, ClientSize.Width, thick);
+        if (brief != null) g.FillRectangle(done, 0, S(HeadHeight) - thick, brief.Total == 0 ? ClientSize.Width : ClientSize.Width * (brief.Total - brief.Open) / brief.Total, thick);
+    }
+
+    void Button(Graphics g, Rectangle spot, string glyph, Color? back)
+    {
+        using var font = new Font(IconFont, 9f * DeviceDpi / 72, GraphicsUnit.Pixel);
+        if (back is { } color) { using var fill = new SolidBrush(color); g.FillRectangle(fill, spot); }
+        TextRenderer.DrawText(g, glyph, font, spot, back == null ? Ash : Bone, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+    }
+
+    int Under(Point p) => big ? 0 : FoldSpot.Contains(p) ? 1 : CloseSpot.Contains(p) ? 2 : open && GearSpot.Contains(p) ? 3 : 0;
+
+    void Hover(int now)
+    {
+        if (now == hover) return;
+        hover = now;
+        Cursor = now == 0 ? Cursors.Default : Cursors.Hand;
+        Tip();
+        Invalidate();
+    }
+
+    protected override void OnMouseMove(MouseEventArgs e) { base.OnMouseMove(e); Hover(Under(e.Location)); }
+    protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); Hover(0); }
+
+    protected override void OnMouseDown(MouseEventArgs e)
+    {
+        base.OnMouseDown(e);
+        if (e.Button != MouseButtons.Left || big) return;
+        pressed = Under(e.Location);
+        if (pressed != 0) return;
+        var before = Location;
+        ReleaseCapture();
+        SendMessage(Handle, 0xA1, 2, 0); // Windows moves it, and returns once it is dropped
+        // A press that did not move it is a click
+        if (Location == before) { if (!open) Unfold(); return; }
+        Dropped();
+    }
+
+    protected override void OnMouseUp(MouseEventArgs e)
+    {
+        base.OnMouseUp(e);
+        if (e.Button != MouseButtons.Left || big) return;
+        int on = pressed == Under(e.Location) ? pressed : 0;
+        pressed = 0;
+        if (on == 1) shell.Toggle(); else if (on == 2) BeginInvoke(shell.Quit); else if (on == 3) ShowSettings();
+    }
+
+    // ---------- folding ----------
+
+    public bool Unfolded => Visible && (open || big);
+
+    public void Unfold()
+    {
+        quietly = false;
+        if (!big) { open = true; Place(); }
         Show();
         if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+        LayWeb();
         Activate();
         web?.MoveFocus(CoreWebView2MoveFocusReason.Programmatic);
     }
 
-    // Hidden, the page rests: no sound, no drawing, and a lost day waits until you are there to see it
-    protected override void OnVisibleChanged(EventArgs e)
+    /// <summary>Back to the tab, or out of sight when the tab is off.</summary>
+    public void Fold()
     {
-        base.OnVisibleChanged(e);
-        if (web != null) web.IsVisible = Visible;
+        if (big) SetBig(false, false);
+        open = false;
+        LayWeb();
+        if (shell.Settings.Bubble) { Place(); if (!Visible) Show(); } else Hide();
     }
 
-    protected override void OnSizeChanged(EventArgs e)
+    /// <summary>The page keeps its size behind the folded tab, so unfolding shows it at once. Out of sight it rests: no sound, no drawing.</summary>
+    void LayWeb()
     {
-        base.OnSizeChanged(e);
-        if (web != null && WindowState != FormWindowState.Minimized) web.Bounds = ClientRectangle;
+        if (web == null) return;
+        var spot = big ? ClientRectangle : new Rectangle(new Point(0, Head), OpenSize - new Size(0, Head));
+        if (WindowState != FormWindowState.Minimized && web.Bounds != spot) web.Bounds = spot;
+        web.IsVisible = Unfolded;
+        Invalidate();
     }
 
-    protected override void OnMove(EventArgs e) { base.OnMove(e); web?.NotifyParentWindowPositionChanged(); }
+    protected override bool ShowWithoutActivation => quietly;
 
-    protected override void OnActivated(EventArgs e) { base.OnActivated(e); web?.MoveFocus(CoreWebView2MoveFocusReason.Programmatic); }
+    // ---------- its place, with the same settings as LaunchWick ----------
 
-    protected override void Dispose(bool disposing)
+    Rectangle Area => (Screen.AllScreens.FirstOrDefault(s => s.DeviceName == shell.Settings.Screen) ?? Screen.PrimaryScreen!).WorkingArea;
+    Size OpenSize => new(S(OpenWidth), Math.Min(S(OpenHeight) + S(HeadHeight), Area.Height - S(24)));
+
+    /// <summary>In its corner with its padding. Free, it keeps its bottom edge where it was dropped.</summary>
+    void Place()
     {
-        if (disposing) { web?.Close(); web = null; }
-        base.Dispose(disposing);
-    }
-
-    /// <summary>The size of a tall phone, beside the bubble or in the corner by the clock.</summary>
-    void Place(Rectangle? bubble)
-    {
-        var area = (bubble is { } b ? Screen.FromRectangle(b) : Screen.PrimaryScreen!).WorkingArea;
-        Location = area.Location; // on the right screen first, because each one has its own scale
-        int S(int v) => v * DeviceDpi / 96;
-        var size = new Size(S(410), Math.Min(S(860), area.Height - S(24)));
-        int x = area.Right - size.Width - S(12), y = area.Bottom - size.Height - S(12);
-        if (bubble is { } c)
+        if (big) return;
+        var s = shell.Settings;
+        var area = Area;
+        if (IsHandleCreated && !area.Contains(Location)) Location = area.Location; // on the right screen first, because each one has its own scale
+        var size = open ? OpenSize : new Size(S(FoldedWidth), S(HeadHeight));
+        int px = S(s.PadX), py = S(s.PadY), x, y;
+        if (s.Corner == "Free") { x = s.FreeLeft; y = s.FreeBottom - size.Height; }
+        else
         {
-            x = c.Left + c.Width / 2 < area.Left + area.Width / 2 ? c.Right + S(8) : c.Left - size.Width - S(8);
-            y = Math.Clamp(c.Top + c.Height / 2 - size.Height / 2, area.Top + S(12), y);
+            x = s.Corner.EndsWith("Left") ? area.Left + px : area.Right - size.Width - px;
+            y = s.Corner.StartsWith("Top") ? area.Top + py : area.Bottom - size.Height - py;
         }
-        Bounds = new Rectangle(new Point(x, y), size);
+        // Unfolded it never reaches past the screen
+        x = Math.Clamp(x, area.Left, Math.Max(area.Left, area.Right - size.Width));
+        y = Math.Clamp(y, area.Top, Math.Max(area.Top, area.Bottom - size.Height));
+        Bounds = new Rectangle(x, y, size.Width, size.Height);
+        Invalidate();
     }
 
-    void SetBig(bool on)
+    /// <summary>Dropped somewhere, it belongs to the nearest corner and keeps that distance from it.</summary>
+    void Dropped()
     {
+        var s = shell.Settings;
+        var screen = Screen.FromRectangle(Bounds);
+        var area = screen.WorkingArea;
+        s.Screen = screen.DeviceName;
+        if (s.Corner == "Free") { s.FreeLeft = Left; s.FreeBottom = Bottom; }
+        else
+        {
+            int toLeft = Left - area.Left, toRight = area.Right - Right, toTop = Top - area.Top, toBottom = area.Bottom - Bottom;
+            s.Corner = (toTop < toBottom ? "Top" : "Bottom") + (toLeft <= toRight ? "Left" : "Right");
+            s.PadX = Math.Max(0, Math.Min(toLeft, toRight)) * 96 / DeviceDpi;
+            s.PadY = Math.Max(0, Math.Min(toTop, toBottom)) * 96 / DeviceDpi;
+        }
+        s.Save();
+        Place();
+        Tell();
+    }
+
+    public void MoveTo(string corner, int padX, int padY)
+    {
+        var s = shell.Settings;
+        if (!Settings.Corners.ContainsKey(corner)) return;
+        if (corner == "Free" && s.Corner != "Free") { s.FreeLeft = Left; s.FreeBottom = Bottom; }
+        (s.Corner, s.PadX, s.PadY) = (corner, Math.Clamp(padX, 0, 9999), Math.Clamp(padY, 0, 9999));
+        s.Save();
+        Place();
+        Tell();
+    }
+
+    void SetBig(bool on, bool unfolded = true)
+    {
+        if (big == on) return;
         big = on;
+        // The big window belongs in Alt+Tab, the tab does not
+        bool seen = Visible;
+        if (seen) Hide();
         TopMost = !on;
         FormBorderStyle = on ? FormBorderStyle.Sizable : FormBorderStyle.None;
+        SetWindowLong(Handle, -20, on ? GetWindowLong(Handle, -20) & ~0x80 : GetWindowLong(Handle, -20) | 0x80);
         if (on)
         {
-            var area = Screen.FromControl(this).WorkingArea;
-            var size = new Size(Math.Min(area.Width, 1280 * DeviceDpi / 96), Math.Min(area.Height, 860 * DeviceDpi / 96));
+            var area = Area;
+            var size = new Size(Math.Min(area.Width, S(1280)), Math.Min(area.Height, S(860)));
             Bounds = new Rectangle(area.Left + (area.Width - size.Width) / 2, area.Top + (area.Height - size.Height) / 2, size.Width, size.Height);
         }
-        else { WindowState = FormWindowState.Normal; shell.Open(); }
+        else { WindowState = FormWindowState.Normal; open = unfolded; Place(); }
+        if (seen && (on || unfolded)) Show();
+        LayWeb();
+        Tell();
     }
 
-    protected override void OnDeactivate(EventArgs e)
+    protected override CreateParams CreateParams
     {
-        base.OnDeactivate(e);
-        if (big || !Visible || !Enabled) return;
-        closed = Environment.TickCount64;
-        Hide();
+        get { var p = base.CreateParams; if (!big) p.ExStyle |= 0x80; return p; }
     }
+
+    // ---------- the window ----------
+
+    protected override void OnVisibleChanged(EventArgs e) { base.OnVisibleChanged(e); if (Visible) Place(); LayWeb(); }
+    protected override void OnSizeChanged(EventArgs e) { base.OnSizeChanged(e); if (big) LayWeb(); }
+    protected override void OnMove(EventArgs e) { base.OnMove(e); web?.NotifyParentWindowPositionChanged(); }
+    protected override void OnDpiChanged(DpiChangedEventArgs e) { base.OnDpiChanged(e); if (!big) BeginInvoke(() => { Place(); LayWeb(); }); }
+    protected override void OnActivated(EventArgs e) { base.OnActivated(e); if (Unfolded) web?.MoveFocus(CoreWebView2MoveFocusReason.Programmatic); }
 
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
-        if (e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; Hide(); }
+        if (e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; Fold(); }
+        // Another program asked it to end
+        else if (e.CloseReason == CloseReason.TaskManagerClosing) { e.Cancel = true; BeginInvoke(shell.Quit); }
         base.OnFormClosing(e);
     }
 
@@ -196,5 +412,21 @@ class Panel : Form
         DwmSetWindowAttribute(Handle, 20, ref dark, 4);
     }
 
+    protected override void WndProc(ref Message m)
+    {
+        base.WndProc(ref m);
+        if (m.Msg == 0x7E && Visible) { Place(); LayWeb(); } // the screens changed
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) { second.Dispose(); frames.Dispose(); tips.Dispose(); pane?.Dispose(); web?.Close(); web = null; }
+        base.Dispose(disposing);
+    }
+
     [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr window, int what, ref int value, int size);
+    [DllImport("user32.dll")] static extern bool ReleaseCapture();
+    [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr window, int message, int w, int l);
+    [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr window, int what);
+    [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr window, int what, int value);
 }

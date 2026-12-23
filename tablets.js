@@ -3,15 +3,21 @@
 (function (root) {
   const $ = (id) => document.getElementById(id);
   const QUILL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="vane" d="M7.2 16.2C6.6 10.6 11.6 4 22 1.2c.2 5-2 9.4-5.4 11.6l-2-.2.7 1.7c-2.300 1.600-5.200 2.400-8.100 1.900z"/><path d="M2.300 22 17 6.200M9.500 22.300h12"/></svg>';
+  // The ornament between two habits, bronze with a lit lower edge. shatter.js draws the same picture on the shards.
+  const HALF = '<path d="M2 10 98 8.900v2.200z"/><path class="o" d="M96 10c6 0 7-5 12-5 4 0 4.500 4 1.500 4.600M96 10c6 0 7 5 12 5 4 0 4.500-4 1.500-4.600"/>';
+  const FORM = `<g>${HALF}</g><g transform="matrix(-1 0 0 1 240 0)">${HALF}</g><path class="o" d="M120 1.500 128.500 10 120 18.500 111.500 10z"/><path d="M120 5.500 124.500 10 120 14.500 115.500 10z"/>`;
+  const rule = new Image();
+  rule.src = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="720" height="63" viewBox="0 0 240 21"><style>.o{fill:none;stroke-width:1.700}.a{fill:#fff0d2;stroke:#fff0d2;opacity:.75}.b{fill:#62400f;stroke:#62400f}path:not(.o){stroke:none}</style><g class="a" transform="translate(0 1.500)">${FORM}</g><g class="b">${FORM}</g></svg>`);
+  document.documentElement.style.setProperty('--rule', `url("${rule.src}")`);
   const sides = ['left', 'right'].map((id, n) => {
-    const el = $(id), slab = document.createElement('div'), stone = document.createElement('canvas'), light = document.createElement('div'), list = document.createElement('div');
+    const el = $(id), slab = document.createElement('div'), stone = document.createElement('canvas'), light = document.createElement('div'), lamp = document.createElement('i'), list = document.createElement('div');
     const pen = document.createElement('button'), empty = document.createElement('p');
-    slab.className = 'slab'; stone.className = 'stone'; light.className = 'light'; list.className = 'list'; pen.className = 'pen'; empty.className = 'empty';
+    slab.className = 'slab uncut'; stone.className = 'stone'; light.className = 'light'; list.className = 'list'; pen.className = 'pen'; empty.className = 'empty';
     empty.textContent = 'Nothing is carved here for today.';
     pen.type = 'button'; pen.innerHTML = QUILL; pen.title = 'Edit habits'; pen.setAttribute('aria-label', 'Edit habits');
     pen.onclick = () => root.Tablets.onedit();
-    slab.append(stone, light, list, empty, pen); el.append(slab);
-    return { n, slab, stone, list, empty, cut: '', debris: null, items: [], cats: [], plan: [], sum: 0 };
+    light.append(lamp); slab.append(stone, light, list, empty, pen); el.append(slab);
+    return { n, slab, stone, lamp, wide: 0, high: 0, list, empty, cut: '', debris: null, items: [], cats: [], plan: [], sum: 0 };
   });
   let carving = 0, settled = false, kick = 0, snap = true, live = null;
 
@@ -23,6 +29,7 @@
         if (h.subs.length) s.plan.push([s.items.find((i) => i.key === 'cat:' + h.id), .72]);
         for (const t of L.leaves(h).slice().sort((a, b) => !!ticks[a.id] - !!ticks[b.id])) s.plan.push([s.items.find((i) => i.key === t.id), 1]);
       }
+      s.plan.forEach(([i], n) => i.el.classList.toggle('ruled', n < s.plan.length - 1 && i.el.matches('.row')));
       s.sum = s.plan.reduce((n, p) => n + p[1], 0);
       s.empty.hidden = s.sum > 0;
     }
@@ -45,13 +52,13 @@
     for (const s of sides) {
       const w = s.slab.offsetWidth, h = s.slab.offsetHeight, size = w + 'x' + h;
       if (size === s.cut || !w) continue;
-      s.cut = size;
-      Stone.carve(s.stone, w, h, { dir: s.n ? 1 : -1, shift: s.n * 733 });
+      s.cut = size; s.wide = w - 14; s.high = h - 14;
+      Stone.carve(s.stone, w, h, { dir: s.n ? 1 : -1, shift: s.n * 733 }).then(() => s.slab.classList.remove('uncut'));
     }
   }
 
   root.Tablets = {
-    onedit() {},
+    onedit() {}, rule,
     // `parts` holds the categories of the left and the right tablet.
     build(parts, make) {
       for (const s of sides) { s.items = []; s.cats = []; s.list.replaceChildren(); }
@@ -76,10 +83,11 @@
       kick *= Math.exp(-5 * dt);
       for (const s of sides) {
         const dir = s.n ? -1 : 1;
-        s.slab.style.transform = `translateZ(${(kick * 16).toFixed(1)}px) rotateY(${(dir * (9 + kick * 4) + look.x * 8).toFixed(2)}deg) rotateX(${(look.y * 5).toFixed(2)}deg)`;
-        if (s.debris) for (const el of s.debris) el.style.transform = s.slab.style.transform;
-        s.slab.style.setProperty('--lx', (50 + look.x * 70 + dir * 30).toFixed(1) + '%');
-        s.slab.style.setProperty('--ly', (40 - look.y * 50).toFixed(1) + '%');
+        const turn = `translateZ(${(kick * 16).toFixed(1)}px) rotateY(${(dir * (9 + kick * 4) + look.x * 8).toFixed(2)}deg) rotateX(${(look.y * 5).toFixed(2)}deg)`;
+        s.slab.style.transform = turn;
+        if (s.debris) for (const el of s.debris) el.style.transform = turn;
+        // The lamp is a picture that moves, so nothing has to be painted again.
+        s.lamp.style.transform = `translate3d(${(s.wide * (.5 + look.x * .7 + dir * .3)).toFixed(1)}px, ${(s.high * (.4 - look.y * .5)).toFixed(1)}px, 0)`;
       }
       if (settled) return;
       const ease = snap ? 1 : 1 - Math.exp(-9 * dt);
@@ -87,7 +95,8 @@
       for (const s of sides) for (const i of s.items) {
         i.y += (i.ty - i.y) * ease; i.h += (i.th - i.h) * ease;
         if (Math.abs(i.ty - i.y) + Math.abs(i.th - i.h) > .15) settled = false; else { i.y = i.ty; i.h = i.th; }
-        i.el.style.transform = `translateY(${i.y.toFixed(2)}px)`; i.el.style.height = i.h.toFixed(2) + 'px';
+        i.el.style.transform = `translateY(${i.y.toFixed(2)}px)`; const high = i.h.toFixed(2) + 'px';
+        if (i.high !== high) i.el.style.height = i.high = high;
       }
     },
   };

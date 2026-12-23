@@ -7,7 +7,7 @@
   const note = (i, base = 392) => base * 2 ** ((PENTA[i % 5] + 12 * Math.floor(i / 5)) / 12);
 
   function start() {
-    if (ctx) { if (on && ctx.state === 'suspended') ctx.resume(); return; }
+    if (ctx) { if (on && !document.hidden && ctx.state === 'suspended') ctx.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     ctx = new AC();
@@ -39,6 +39,8 @@
     }
     nextBeat = nextClick = ctx.currentTime + 0.2;
     setInterval(pump, 50);
+    // The Windows app often starts folded, and a folded page stays silent.
+    if (document.hidden) ctx.suspend();
   }
 
   function env(g, t, peak, attack, decay) {

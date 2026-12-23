@@ -10,16 +10,7 @@
 </head>
 <body>
 <canvas id="back" aria-hidden="true"></canvas>
-<button id="burger" type="button" popovertarget="menu" aria-label="Settings"><i></i><i></i><i></i></button>
-<div id="menu" popover aria-label="Settings">
-  <button id="sound" type="button">Sound on</button>
-  <button id="bubble" type="button" hidden></button>
-  <button id="nags" type="button" hidden></button>
-  <button id="link" type="button" hidden><span></span><small></small></button>
-  <button id="startup" type="button" hidden></button>
-  <button id="big" type="button" hidden></button>
-  <button id="labToggle" type="button"><span>Test lab</span><small>Jump to any time or day to see what happens. Your real days stay untouched.</small></button>
-</div>
+<button id="gear" type="button" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.13 10.03L21.86 10.31L21.86 13.69L19.13 13.97L18.44 15.65L20.17 17.77L17.77 20.17L15.65 18.44L13.97 19.13L13.69 21.86L10.31 21.86L10.03 19.13L8.35 18.44L6.23 20.17L3.83 17.77L5.56 15.65L4.87 13.97L2.14 13.69L2.14 10.31L4.87 10.03L5.56 8.35L3.83 6.23L6.23 3.83L8.35 5.56L10.03 4.87L10.31 2.14L13.69 2.14L13.97 4.87L15.65 5.56L17.77 3.83L20.17 6.23L18.44 8.35Z"/><circle cx="12" cy="12" r="3.2"/></svg></button>
 <div id="app">
   <header>
     <div id="haloBox"><i id="haloSpot"></i><b id="stars">0</b><span class="sr">halos</span></div>
@@ -43,9 +34,10 @@
     <p class="stat"><b id="goldDays"></b> golden <s>/</s> <b id="daysLeft"></b> <span id="daysLeftWord"></span></p>
     <h2 id="dayDate"></h2>
     <p class="stat" id="dayInfo" role="img"><b id="dayDone"></b> done <s>/</s> <b id="dayTotal"></b> <span id="dayTotalWord"></span></p>
-    <div id="year"><div id="months"></div><div id="days"></div></div>
+    <div id="year"><div id="days"></div></div>
     <p id="legend">Less <i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="gold"></i> Golden</p>
   </section>
+  <canvas id="hearth" aria-hidden="true"></canvas>
 </div>
 
 <aside id="lab" hidden aria-label="Test lab">
@@ -81,21 +73,64 @@
   <button id="deathClose" type="button">Start again</button>
 </section>
 
-<dialog id="editor" aria-labelledby="editTitle">
-  <form method="dialog">
-    <h2 id="editTitle">Your habits</h2>
-    <p id="editHelp">The gold number is how many halos a habit pays. Drag the dots to change the order. The list splits itself evenly over both tablets.</p>
-    <ul id="editRows"></ul>
-    <button id="add" type="button">Add a category</button>
-    <button id="done" value="ok">Save</button>
-  </form>
+<dialog id="settings" tabindex="-1" autofocus aria-labelledby="setTitle">
+  <header><img src="icon.png" alt=""><h2 id="setTitle">HabitHell</h2><button class="shut" type="button" aria-label="Close"></button></header>
+  <div class="body">
+    <nav role="tablist" aria-label="Settings">
+      <button type="button" role="tab" aria-controls="pageGeneral"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.13 10.03L21.86 10.31L21.86 13.69L19.13 13.97L18.44 15.65L20.17 17.77L17.77 20.17L15.65 18.44L13.97 19.13L13.69 21.86L10.31 21.86L10.03 19.13L8.35 18.44L6.23 20.17L3.83 17.77L5.56 15.65L4.87 13.97L2.14 13.69L2.14 10.31L4.87 10.03L5.56 8.35L3.83 6.23L6.23 3.83L8.35 5.56L10.03 4.87L10.31 2.14L13.69 2.14L13.97 4.87L15.65 5.56L17.77 3.83L20.17 6.23L18.44 8.35Z"/><circle cx="12" cy="12" r="3.2"/></svg>General</button>
+      <button type="button" role="tab" aria-controls="pageQuotes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-8l-4.5 4v-4H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1zM7.5 9h9M7.5 12.5h6"/></svg>Quotes</button>
+      <button type="button" role="tab" aria-controls="pageLink" id="linkTab" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="2"/><path d="M10.5 18.5h3"/></svg><span></span></button>
+      <button type="button" role="tab" aria-controls="pageLab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6.5L4.5 19a1.4 1.4 0 0 0 1.2 2h12.6a1.4 1.4 0 0 0 1.2-2L14 9.5V3M7.5 15h9"/></svg>Test lab</button>
+    </nav>
+    <div class="pages">
+      <section id="pageGeneral" role="tabpanel" aria-label="General">
+        <div class="card">
+          <label>Sound <input id="sound" type="checkbox"></label>
+          <label id="bubbleRow" hidden><span></span> <input id="bubble" type="checkbox"></label>
+          <label id="nagsRow" hidden>Reminders <input id="nags" type="checkbox"></label>
+          <label id="startupRow" hidden>Start with Windows <input id="startup" type="checkbox"></label>
+          <p>Habits <button id="toEditor" type="button">Edit</button></p>
+        </div>
+        <div class="card" id="place" hidden>
+          <label>Position <select id="corner"><option value="BottomLeft">Bottom left corner</option><option value="BottomRight">Bottom right corner</option><option value="TopLeft">Top left corner</option><option value="TopRight">Top right corner</option><option value="Free">Free</option></select></label>
+          <label>Padding X <input id="padX" type="number" min="0" max="9999"></label>
+          <label>Padding Y <input id="padY" type="number" min="0" max="9999"></label>
+          <label>Big window <input id="big" type="checkbox"></label>
+        </div>
+      </section>
+      <section id="pageQuotes" role="tabpanel" aria-label="Quotes">
+        <div class="card" id="quotes">
+          <h3>While habits are open <button id="addDrive" type="button">Add</button></h3>
+          <ul id="quoteDrive"></ul>
+          <h3>After you finish a habit <button id="addWin" type="button">Add</button></h3>
+          <ul id="quoteWin"></ul>
+          <p>Bring back the original quotes <button id="resetQuotes" type="button">Reset</button></p>
+        </div>
+      </section>
+      <section id="pageLink" role="tabpanel">
+        <div class="card"><p><span id="linkInfo"></span> <button id="link" type="button"></button></p></div>
+      </section>
+      <section id="pageLab" role="tabpanel" aria-label="Test lab">
+        <div class="card"><p><span>Jump to any time or day to see what happens. Your real days stay untouched.</span> <button id="labToggle" type="button">Open</button></p></div>
+      </section>
+    </div>
+  </div>
+  <footer><form method="dialog"><button class="main">Save</button><button class="cancel" type="button">Cancel</button></form></footer>
 </dialog>
 
-<dialog id="pair" aria-labelledby="pairTitle">
-  <h2 id="pairTitle">Connect your phone</h2>
-  <p id="pairHelp"></p>
-  <canvas id="code" role="img" aria-label="Pairing code"></canvas>
-  <form method="dialog"><button>Cancel</button></form>
+<dialog id="editor" tabindex="-1" autofocus aria-labelledby="editTitle">
+  <header><img src="icon.png" alt=""><h2 id="editTitle">Your habits</h2><button class="shut" type="button" aria-label="Close"></button></header>
+  <div class="body">
+    <p class="help">Gold is the halos a habit pays. Drag the dots to reorder.</p>
+    <ul id="editRows"></ul>
+    <button id="add" type="button">Add a category</button>
+  </div>
+  <footer><form method="dialog"><button class="main" value="ok">Save</button><button class="cancel" type="button">Cancel</button></form></footer>
+</dialog>
+
+<dialog id="pair" tabindex="-1" autofocus aria-labelledby="pairTitle">
+  <header><img src="icon.png" alt=""><h2 id="pairTitle">Connect your phone</h2><button class="shut" type="button" aria-label="Close"></button></header>
+  <div class="body"><p class="help" id="pairHelp"></p><canvas id="code" role="img" aria-label="Pairing code"></canvas></div>
 </dialog>
 
 <script src="logic.js"></script>

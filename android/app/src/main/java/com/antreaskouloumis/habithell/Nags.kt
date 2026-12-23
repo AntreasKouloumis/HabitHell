@@ -83,7 +83,8 @@ object Nags {
     /** The quiet notification Android requires while the bubble is on. */
     fun bubble(c: Context): Notification {
         val off = PendingIntent.getService(c, 0, Intent(c, BubbleService::class.java).setAction(BubbleService.OFF), PendingIntent.FLAG_IMMUTABLE)
-        return base(c, BUBBLE).setContentTitle(c.getString(R.string.bubble_on))
+        val open = PendingIntent.getActivity(c, 1, PanelActivity.intent(c), PendingIntent.FLAG_IMMUTABLE)
+        return base(c, BUBBLE).setContentTitle(c.getString(R.string.bubble_on)).setContentIntent(open)
             .addAction(Notification.Action.Builder(null, c.getString(R.string.turn_off), off).build()).setOngoing(true).build()
     }
 

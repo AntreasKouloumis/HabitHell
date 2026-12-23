@@ -53,7 +53,11 @@ class BubbleService : Service() {
 
     // Android sends this every minute while the screen is on, and right after it turns on
     private val minute = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) = draw(true)
+        override fun onReceive(context: Context, intent: Intent) {
+            draw(intent.action == Intent.ACTION_TIME_TICK)
+            // What the PC did while the phone slept arrives now
+            Link.hurry()
+        }
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -61,7 +65,7 @@ class BubbleService : Service() {
     override fun onCreate() {
         super.onCreate()
         running = this
-        registerReceiver(minute, IntentFilter(Intent.ACTION_TIME_TICK).apply { addAction(Intent.ACTION_SCREEN_ON) })
+        registerReceiver(minute, IntentFilter(Intent.ACTION_TIME_TICK).apply { addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_USER_PRESENT) })
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {

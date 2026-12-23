@@ -2,8 +2,24 @@
 
 ## Unreleased
 
-- The bubble is a glass ball now, with the flame much larger behind a fisheye lens and the ring around its rim, on Android and on Windows.
-- The bubble gives way under a press, springs to the side and can be thrown. On Android it also snaps into the cross with a buzz, and the panel slides up faster.
+- On Windows the bubble is now a small tab that unfolds into the page, the same size as LaunchWick's folded tab. It shows the open habits and a line that fills with the day, sits in any corner with its own padding or anywhere you drop it, and stays open until you fold it.
+- The bubble on Android is a glass ball now, with a larger flame behind a fisheye lens and the ring around its rim.
+- The bubble gives way under a press, springs to the side, can be thrown and snaps into the cross with a buzz. The panel slides up faster.
+- The page runs much smoother on phones and opens almost at once after the first time, because the stone is cut in the background and kept.
+- The stone is thicker, with visible sides and chunks knocked out of its edges.
+- Bronze ornaments divide the habits.
+- The Windows app no longer shows an icon on the taskbar, only the one beside the clock.
+- The settings have a page with all quotes: edit them, add your own, remove some, or bring the originals back. They sync between PC and phone.
+- A gear opens the settings. On Windows it sits in the top bar of the unfolded window.
+- Flames burn along the foot of the page, below the year, and grow with the day.
+- The squares of the year are bigger, about half as big again on a phone, and the month names are gone.
+- Settings and the habit editor are solid windows with a title bar, cards and a footer, like in LaunchWick. The settings have pages, use the text of the system, and count once you press Save. On Windows they open as windows of their own, on a phone they fill the screen.
+- The editor is much shorter: the weekdays and the buttons sit on the category's own line. The quill that opens it is smaller.
+- Ticks from the PC reach the phone again after it slept or changed networks. Both sides now notice a dead connection within seconds of the screen turning on or a change being made.
+- Every tick and undo now reaches the other device. Before, only the first change after a message was sent, and later ones waited for a new connection.
+- The lowest habit of a tablet can be pressed again. The stone of the year lay over it.
+- When the bubble is on and notifications are not allowed, the Android app asks for them once, also from the bubble's panel, and again when you turn the bubble on. Then the notification says that the bubble is on.
+- The Windows app is silent while it is folded, also when it starts that way.
 
 ## 0.1.0
 

@@ -11,8 +11,16 @@ dotnet publish HabitHell.csproj -c Release -o bin\out -v q -nologo
 if errorlevel 1 goto failed
 rem A running HabitHell would hold on to its file
 if exist ..\HabitHell.exe ..\HabitHell.exe --quit
-copy /y bin\out\HabitHell.exe ..\HabitHell.exe >nul
-if errorlevel 1 goto failed
+rem It needs a moment to let go, so the copy tries for ten seconds
+set tries=0
+:copy
+copy /y bin\out\HabitHell.exe ..\HabitHell.exe >nul 2>nul
+if not errorlevel 1 goto copied
+set /a tries+=1
+if %tries% geq 10 goto failed
+ping -n 2 127.0.0.1 >nul
+goto copy
+:copied
 if /i "%~1"=="ci" exit /b 0
 start "" "%~dp0..\HabitHell.exe"
 exit /b 0

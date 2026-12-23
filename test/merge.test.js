@@ -72,6 +72,15 @@ test('edited habits win over untouched ones and the last edit wins', () => {
   assert.equal(sync(a, b).habits[0].name, 'Sunrise');
 });
 
+test('edited quotes reach the other device and the last edit wins', () => {
+  const a = L.freshState(at(22)), b = copy(a);
+  assert.equal('quotes' in sync(a, b), false);
+  b.quotes = { drive: [{ text: 'Go.' }], win: [], at: at(22, 9) };
+  assert.equal(sync(a, b).quotes.drive[0].text, 'Go.');
+  a.quotes = { at: at(22, 10) }; // reset to the originals
+  assert.deepEqual(sync(a, b).quotes, { at: at(22, 10) });
+});
+
 test('an old save without times still merges', () => {
   const a = L.freshState(at(22)), b = L.freshState(at(22));
   L.tick(a, at(22), 'c0s0', roll);

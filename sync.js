@@ -3,7 +3,7 @@
 (function (root) {
   const L = root.Logic;
   const CODE = /^habithell:\/\/([A-Za-z0-9.-]+(?::\d+)?)\/([A-Za-z0-9_-]{43})$/;
-  const PING_MS = 5e4, DEAD_MS = 17e4;
+  const PING_MS = 45e3, PONG_MS = 8e3;
   const text = new TextEncoder(), words = new TextDecoder();
 
   const to64 = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -37,7 +37,7 @@
 
   // One connection that comes back by itself until stop(). `there` and `gone` tell about the other device.
   function connect(link, role, { there, gone = () => {}, message, open = (url) => new WebSocket(url) }) {
-    let ws = null, keys = null, stopped = false, delay = 1, retry = 0, heard = 0, met = false, inbox = Promise.resolve(), outbox = Promise.resolve();
+    let ws = null, keys = null, stopped = false, delay = 1, retry = 0, check = 0, again = false, heard = 0, count = 0, met = false, inbox = Promise.resolve(), outbox = Promise.resolve();
     const leave = () => { if (met) { met = false; gone(); } };
     async function start() {
       clearTimeout(retry);
@@ -49,7 +49,7 @@
       heard = Date.now();
       mine.onmessage = ({ data }) => {
         if (mine !== ws) return;
-        heard = Date.now(); delay = 1;
+        heard = Date.now(); count++; delay = 1;
         if (data === 'on') { met = true; there(); } else if (data === 'off') leave();
         if (typeof data === 'string') return;
         inbox = inbox.then(async () => { const m = await unseal(keys.in, data); if (m && !stopped) await message(m); }).catch((e) => console.error(e));
@@ -62,38 +62,49 @@
         delay = Math.min(60, delay * 2);
       };
     }
-    function drop() { const old = ws; ws = null; leave(); if (old) try { old.close(); } catch { /* already closed */ } }
-    const beat = setInterval(() => {
+    function drop() { const old = ws; ws = null; clearTimeout(check); check = 0; leave(); if (old) try { old.close(); } catch { /* already closed */ } }
+    // A phone that slept or changed networks keeps a connection that looks open and is dead.
+    // The relay answers every ping at once, so silence means it is time for a new connection.
+    function probe(ms = PONG_MS) {
       if (!ws) return;
-      if (Date.now() - heard > DEAD_MS) { drop(); start(); } else if (ws.readyState === 1) ws.send('ping');
-    }, PING_MS);
+      if (check && ms === PONG_MS) { again = true; return; }
+      const asked = ws, before = count;
+      if (ws.readyState === 1) ws.send('ping'); else if (Date.now() - heard < PONG_MS) return;
+      clearTimeout(check);
+      again = false;
+      check = setTimeout(() => { check = 0; if (ws === asked && count === before) { drop(); start(); } else if (again) probe(); }, ms);
+      if (check.unref) check.unref();
+    }
+    const beat = setInterval(() => probe(), PING_MS);
     if (beat.unref) beat.unref(); // in Node, a waiting link does not keep the tests open
     start();
     return {
       send(m) {
-        outbox = outbox.then(async () => { const data = await seal(keys.out, m); if (ws && ws.readyState === 1) ws.send(data); }).catch(() => {});
+        outbox = outbox.then(async () => { const data = await seal(keys.out, m); if (ws && ws.readyState === 1) { ws.send(data); probe(); } }).catch(() => {});
         return outbox;
       },
       // Skips the wait, now that someone is looking.
-      hurry() { if (!ws && !stopped) { delay = 1; start(); } else if (ws && ws.readyState === 1 && Date.now() - heard > PING_MS * 1.5) { drop(); start(); } },
-      stop() { stopped = true; clearInterval(beat); clearTimeout(retry); drop(); },
+      hurry() { if (!ws && !stopped) { delay = 1; start(); } else probe(3000); },
+      stop() { stopped = true; clearInterval(beat); clearTimeout(check); clearTimeout(retry); drop(); },
     };
   }
 
   // Keeps `get()` and `put(state)` equal on both sides. `status(on)` is true once the other device has answered.
   function start({ link, role, get, put, status, dropped, open }) {
     let on = false, sent = null;
+    // A copy, because the page goes on changing its state in place and every change must show against this one.
+    const keep = (state) => { sent = structuredClone(state); };
     const show = (v) => { if (v !== on) { on = v; status(on); } };
     const line = connect(link, role, {
       open,
-      there() { sent = get(); line.send({ state: sent, all: true }); },
+      there() { keep(get()); line.send({ state: sent, all: true }); },
       gone() { show(false); },
       message(m) {
         if (m.bye) { stop(); dropped(); return; }
         if (!m.state) return;
         const mine = get(), merged = L.merge(mine, m.state), gap = L.missing(merged, m.state, !!m.all);
         if (!L.same(mine, merged)) put(merged);
-        sent = merged;
+        keep(merged);
         if (gap) line.send({ state: gap });
         show(true);
       },
@@ -104,7 +115,7 @@
       push() {
         const now = get();
         const gap = sent ? L.missing(now, sent, true) : now;
-        sent = now;
+        keep(now);
         if (gap) line.send({ state: gap });
       },
       hurry: line.hurry,

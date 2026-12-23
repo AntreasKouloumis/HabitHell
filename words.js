@@ -54,8 +54,15 @@
     'The excuse is dead. You killed it.', 'You did not want to. You did it anyway.', 'Again. Do not cool down.',
     'That one stays yours forever.', 'Your future body just said thank you.',
   ];
+  // The lines as the settings edit them. `when` turns into plain words, so an edited line keeps its condition.
+  const fresh = () => ({ drive: DRIVE.map((l) => (l.when ? { text: l.text, when: l.when.source.split('|') } : { text: l.text })), win: WIN.map((text) => ({ text })) });
+  const OWN = fresh();
+  // Quotes someone edited, or the ones that come with the app
+  const listOf = (quotes, kind) => (quotes && quotes[kind]) || OWN[kind];
+  const fits = (l, names) => !l.when || names.some((n) => l.when.some((w) => n.toLowerCase().includes(w)));
+
   // Shuffled bags: every line shows once before any line repeats.
-  const bags = new Map();
+  const bags = new WeakMap();
   function draw(list, ok) {
     let bag = bags.get(list) || [];
     let i = bag.findIndex(ok);
@@ -69,8 +76,15 @@
     return line;
   }
   root.Words = {
-    DRIVE, WIN,
-    drive: (openNames) => draw(DRIVE, (l) => !l.when || openNames.some((n) => l.when.test(n))).text,
-    win: () => draw(WIN, () => true),
+    DRIVE, WIN, MAX: 125, fresh,
+    // Both return nothing when every line was removed.
+    drive(openNames, quotes) {
+      const list = listOf(quotes, 'drive'), ok = (l) => fits(l, openNames);
+      return list.some(ok) ? draw(list, ok).text : '';
+    },
+    win(quotes) {
+      const list = listOf(quotes, 'win');
+      return list.length ? draw(list, () => true).text : '';
+    },
   };
 })(globalThis);

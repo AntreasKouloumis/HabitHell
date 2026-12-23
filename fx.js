@@ -2,7 +2,7 @@
 (function (root) {
   const canvas = document.getElementById('fx');
   let g = canvas.getContext('2d');
-  const app = document.getElementById('app');
+  const app = document.getElementById('app'), haloSpot = document.getElementById('haloSpot');
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   let W, H, parts = [], dread = 0, clean = false, shake = 0, frozenUntil = 0, last = 0;
   let zoom = 0, zoomV = 0, moved = false, lit = 0, litTo = 0, crownKick = 0;
@@ -122,6 +122,22 @@
   }
   function fireball(x, y, to, onLand) { add({ kind: 'ball', x, y, ox: x, oy: y, to, life: .42, land: onLand }); }
 
+  // The number with its glow, in each of its three colours. Blurring it again in every frame is slow.
+  function words(text, size) {
+    const r = Math.min(devicePixelRatio || 1, 2), font = `700 ${size}px Bahnschrift, "Roboto Condensed", sans-serif-condensed, sans-serif`;
+    g.font = font;
+    const wide = g.measureText(text).width + 80, high = size * 2 + 80;
+    return { wide, high, words: ['#ffffff', '#ffe3a0', '#ffb14a'].map((color, i) => {
+      // The first one appears at more than twice its size.
+      const c = document.createElement('canvas'), x = c.getContext('2d'), z = r * (i ? 1.12 : 1.8);
+      c.width = Math.ceil(wide * z); c.height = Math.ceil(high * z);
+      x.setTransform(z, 0, 0, z, 0, 0);
+      x.font = font; x.textAlign = 'center'; x.shadowColor = '#ff5a10'; x.shadowBlur = 30 * z / r; x.fillStyle = color;
+      x.fillText(text, wide / 2, high / 2);
+      return c;
+    }) };
+  }
+
   function step(p, k, dt) {
     g.globalCompositeOperation = 'lighter';
     if (p.kind === 'halo') {
@@ -165,9 +181,9 @@
       p.y -= 60 * dt * (1 - k);
       g.save(); g.translate(p.x, p.y); g.scale(pop, pop); g.globalAlpha = Math.min(1, (1 - k) * 2.5);
       g.globalCompositeOperation = 'source-over';
-      g.font = `700 ${p.size}px Bahnschrift, "Roboto Condensed", sans-serif-condensed, sans-serif`; g.textAlign = 'center';
-      g.shadowColor = '#ff5a10'; g.shadowBlur = 30; g.fillStyle = k < .16 ? '#ffffff' : k < .5 ? '#ffe3a0' : '#ffb14a'; g.fillText(p.text, 0, 0);
-      g.shadowBlur = 0; g.globalCompositeOperation = 'lighter'; g.globalAlpha *= Math.max(0, 1 - k * 4);
+      const word = p.words[k < .16 ? 0 : k < .5 ? 1 : 2];
+      g.drawImage(word, -p.wide / 2, -p.high / 2, p.wide, p.high);
+      g.globalCompositeOperation = 'lighter'; g.globalAlpha *= Math.max(0, 1 - k * 4);
       const w = p.size * 5 * (.4 + k * 4); g.drawImage(FIRE, -w, -p.size * .36 - p.size * .16, w * 2, p.size * .32);
       g.restore();
     } else {
@@ -206,7 +222,7 @@
       step(p, p.age / p.life, dt);
       parts.push(p);
     }
-    const spot = document.getElementById('haloSpot').getBoundingClientRect();
+    const spot = Place.of(haloSpot);
     hero.extra *= Math.exp(-2.2 * dt); hero.spin += (calm.matches ? 0 : .9 + hero.extra) * dt;
     hero.v += ((1 - hero.size) * 260 - hero.v * 11) * dt; hero.size += hero.v * dt;
     if (!covered) halo(spot.left + spot.width / 2, spot.top + spot.height / 2, 18 * Math.max(.4, hero.size), 1.05 + Math.sin(hero.spin) * .3, Math.cos(hero.spin) * .6, -.15, { thick: 5 });
@@ -216,9 +232,10 @@
     shake *= Math.exp(-8 * dt);
     if (shake > .3 || Math.abs(zoom) > .0005 || Math.abs(zoomV) > .005) {
       const s = shake > .3 ? shake : 0;
-      app.style.transform = `translate(${rnd(-s, s)}px, ${rnd(-s, s)}px) scale(${1 + zoom})`;
+      const x = rnd(-s, s), y = rnd(-s, s);
+      app.style.transform = `translate(${x}px, ${y}px) scale(${1 + zoom})`; Place.move(x, y, 1 + zoom);
       moved = true;
-    } else if (moved) { moved = false; app.style.transform = ''; }
+    } else if (moved) { moved = false; app.style.transform = ''; Place.move(0, 0, 1); }
   }
 
   root.Fx = {
@@ -237,7 +254,7 @@
     },
     ring(x, y, r, color = '#ffe2a0', width = 14, flat = 1) { add({ kind: 'ring', x, y, size: r, color, width, flat, life: .7 }); },
     rays(x, y, r) { if (!calm.matches) add({ kind: 'rays', x, y, size: r, rz: rnd(0, 1), widths: Array.from({ length: 14 }, () => rnd(.01, .07)), life: .9 }); },
-    text(x, y, text, size) { add({ kind: 'text', x: Math.max(60, Math.min(W - 60, x)), y, text, size, life: 1.2 }); },
+    text(x, y, text, size) { add({ kind: 'text', x: Math.max(60, Math.min(W - 60, x)), y, size, life: 1.2, ...words(text, size) }); },
     charge(x, y, k) {
       if (calm.matches) return;
       const a = rnd(0, TAU), v = 60 + k * 170;

@@ -2,18 +2,22 @@ package com.antreaskouloumis.habithell
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
 import android.os.Handler
 import android.os.Looper
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.provider.Settings
 import android.webkit.JavascriptInterface
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
 import java.io.IOException
+import java.util.concurrent.Executors
 
 /**
  * The connection to the PC. It lives in sync.html, a page without a screen, so it works while the app is closed
@@ -22,7 +26,20 @@ import java.io.IOException
 object Link {
     private val main = Handler(Looper.getMainLooper())
     private val holders = mutableSetOf<Any>()
-    private val end = Runnable { web?.destroy(); web = null; loaded = false; on = false }
+    private val end = Runnable { close() }
+
+    private fun close() {
+        web?.let { it.context.getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(network); it.destroy() }
+        web = null; loaded = false; on = false
+    }
+
+    // A new network, Wi-Fi to mobile for example, leaves the old connection dead without a word
+    private val network = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) { main.post { hurry() } }
+    }
+
+    /** Checks the connection at once and makes a new one if it is dead. */
+    fun hurry() { if (web != null) run("Link.hurry()") }
     private var web: WebView? = null
     private var loaded = false
     private val waiting = mutableListOf<String>()
@@ -69,6 +86,13 @@ object Link {
             settings.allowFileAccess = false
             settings.allowContentAccess = false
             webViewClient = object : Files(app) {
+                // Android may end the page's process to free memory
+                override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                    close()
+                    if (holders.isNotEmpty()) start(app)
+                    return true
+                }
+
                 override fun onPageFinished(view: WebView, url: String) {
                     loaded = true
                     waiting.forEach { view.evaluateJavascript(it, null) }
@@ -95,6 +119,7 @@ object Link {
             }, "HabitHellApp")
             loadUrl(HOME + "sync.html")
         }
+        app.getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(network)
     }
 
     private fun run(script: String) {
@@ -112,11 +137,16 @@ open class Bridge(private val app: Context) {
     /** Lengths in milliseconds, starting with a buzz, like the web's own vibrate. */
     @JavascriptInterface
     fun buzz(pattern: String) {
-        val vibrator = app.getSystemService(Vibrator::class.java)
-        val times = pattern.split(',').mapNotNull { it.toLongOrNull()?.coerceIn(0, 5000) }
-        if (times.sum() == 0L) vibrator.cancel()
-        else vibrator.vibrate(VibrationEffect.createWaveform((listOf(0L) + times).toLongArray(), -1))
+        // The page waits for this call to return, so the motor is reached from another thread
+        buzzer.execute {
+            val vibrator = app.getSystemService(Vibrator::class.java)
+            val times = pattern.split(',').mapNotNull { it.toLongOrNull()?.coerceIn(0, 5000) }
+            if (times.sum() == 0L) vibrator.cancel()
+            else vibrator.vibrate(VibrationEffect.createWaveform((listOf(0L) + times).toLongArray(), -1))
+        }
     }
+
+    private companion object { val buzzer = Executors.newSingleThreadExecutor() }
 
     @JavascriptInterface
     fun day(brief: String) {

@@ -10,6 +10,29 @@
   }
   addEventListener('pointermove', see, { passive: true });
   addEventListener('pointerdown', see, { passive: true });
+  // Where things are on screen, without asking the browser in every frame: that would make it lay out the page each time.
+  // #app shakes and zooms, so its movement is added to the places measured once.
+  const app = document.getElementById('app'), known = new Map();
+  let tx = 0, ty = 0, s = 1, cx = 0, cy = 0;
+  const forget = () => known.clear();
+  addEventListener('resize', forget);
+  const watch = new ResizeObserver(forget);
+  root.Place = {
+    forget,
+    move(x, y, scale) { tx = x; ty = y; s = scale; },
+    of(el) {
+      let p = known.get(el);
+      if (!p) {
+        if (p === undefined) watch.observe(el);
+        if (!known.size) { cx = app.offsetLeft + app.offsetWidth / 2; cy = app.offsetTop + app.offsetHeight / 2; }
+        const r = el.getBoundingClientRect(), back = (v, c, t) => c + (v - t - c) / s;
+        p = { left: back(r.left, cx, tx), top: back(r.top, cy, ty), width: r.width / s, height: r.height / s };
+        known.set(el, p);
+      }
+      const left = cx + (p.left - cx) * s + tx, top = cy + (p.top - cy) * s + ty, width = p.width * s, height = p.height * s;
+      return { left, top, width, height, bottom: top + height };
+    },
+  };
   root.Gaze = {
     // Both run from -1 to 1; y points up.
     look,

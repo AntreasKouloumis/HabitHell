@@ -1,7 +1,7 @@
 // Light breaks through the cracks of an element, it bursts into shards, they hang in the air and lock back together.
 (function (root) {
   const rnd = (a, b) => a + Math.random() * (b - a);
-  const PAD = 14, TIME = 3500, BREAK = .37, BACK = .88;
+  const PAD = 24, TIME = 3500, BREAK = .37, BACK = .88;
 
   // Voronoi cells: cut the full rectangle once per neighbour, along the middle between the two points.
   function cells(w, h, across, down) {
@@ -66,9 +66,15 @@
     const at = (r) => ({ x: (r.left - o.left) / z, y: (r.top - o.top) / z, w: r.width / z, h: r.height / z });
     g.setTransform(k, 0, 0, k, Stone.PAD * k, Stone.PAD * k);
     for (const row of flat.querySelectorAll('.row.done')) {
-      const b = at(row.getBoundingClientRect()), shade = g.createLinearGradient(b.x, 0, b.x + b.w, 0);
-      [[0, 0], [.3, .4], [.62, .4], [.94, 0]].forEach(([p, a]) => shade.addColorStop(p, `rgb(74 28 8 / ${a})`));
-      g.fillStyle = shade; g.fillRect(b.x, b.y, b.w, b.h);
+      const b = at(row.getBoundingClientRect()), shade = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+      [[.4, .4], [1, 0]].forEach(([p, a]) => shade.addColorStop(p, `rgb(74 28 8 / ${a})`));
+      g.save(); g.translate(b.x + b.w / 2, b.y + b.h / 2); g.scale(b.w / 2, b.h / 2);
+      g.fillStyle = shade; g.fillRect(-1, -1, 2, 2); g.restore();
+    }
+    // The same place and size as .ruled::after in style.css
+    for (const row of flat.querySelectorAll('.ruled')) {
+      const b = at(row.getBoundingClientRect()), css = getComputedStyle(row, '::after'), l = parseFloat(css.left), high = parseFloat(css.height), wide = Math.min(b.w - l - parseFloat(css.right), high * 240 / 21), tall = wide * 21 / 240;
+      if (Tablets.rule.complete) g.drawImage(Tablets.rule, b.x + l + (b.w - l - parseFloat(css.right) - wide) / 2, b.y + b.h - high + (high - tall) / 2, wide, tall);
     }
     const ring = (name, b, size) => g.drawImage(Fx.rings[name], b.x + b.w / 2 - size / 2, b.y + b.h / 2 - size / 2, size, size);
     for (const e of flat.querySelectorAll('.row small')) { const b = at(e.getBoundingClientRect()); ring(e.closest('.done') ? 'halo-on' : 'halo-off', b, b.w * 1.8); }

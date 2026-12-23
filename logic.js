@@ -127,6 +127,9 @@
     };
   };
 
+  // The two devices' clocks differ a little. A change always counts as later than the one it replaces.
+  const after = (now, last) => Math.max(now, (last || 0) + 1);
+
   // The first payout is kept for the day, so undoing and ticking again cannot fish for a better one.
   function tick(s, now, id, random) {
     const key = dayKey(now);
@@ -142,7 +145,8 @@
     const stars = task.worth * combo * crit;
     const hadCat = day.cats[task.cat.id];
     day.ticks[id] = { stars, crit };
-    (day.at = day.at || {})[id] = now;
+    day.at = day.at || {};
+    day.at[id] = after(now, day.at[id]);
     settle(s, key, now);
     return { stars, crit, combo, gold: day.gold, cleared: !hadCat && day.cats[task.cat.id] ? task.cat : null };
   }
@@ -151,7 +155,8 @@
     if (!ticksOf(s, key)[id]) return;
     const day = s.days[key];
     delete day.ticks[id];
-    (day.at = day.at || {})[id] = now;
+    day.at = day.at || {};
+    day.at[id] = after(now, day.at[id]);
     settle(s, key, now);
   }
 
@@ -159,7 +164,7 @@
   function settle(s, key, now = Date.now()) {
     const day = s.days[key];
     if (!day) return;
-    day.mark = now;
+    day.mark = after(now, day.mark);
     day.total = tasks(s, key).length;
     day.done = day.total - open(s, key).length;
     day.gold = day.total > 0 && day.done === day.total;
@@ -194,11 +199,13 @@
   // Both devices get the same result, whatever the order. `b` may hold only some of the days.
   function merge(a, b) {
     const newer = a.habitsAt > b.habitsAt ? a : b.habitsAt > a.habitsAt ? b : { habits: either(a.habits, b.habits) };
+    // Only there once someone edited the quotes. The last edit wins.
+    const qa = a.quotes, qb = b.quotes, quotes = !qa || !qb ? qa || qb : qa.at > qb.at ? qa : qb.at > qa.at ? qb : either(qa, qb);
     const days = { ...a.days };
     for (const [key, day] of Object.entries(b.days)) days[key] = days[key] ? mergeDay(days[key], day, newer.habits, key) : day;
     const [ca, cb] = [a.combo, b.combo];
     return structuredClone({
-      habits: newer.habits, habitsAt: Math.max(a.habitsAt, b.habitsAt), days,
+      habits: newer.habits, habitsAt: Math.max(a.habitsAt, b.habitsAt), days, ...(quotes && { quotes }),
       combo: ca.until > cb.until ? ca : cb.until > ca.until ? cb : ca.n > cb.n ? ca : cb,
       start: a.start < b.start ? a.start : b.start, lastSeen: a.lastSeen > b.lastSeen ? a.lastSeen : b.lastSeen,
     });
@@ -293,7 +300,7 @@
   }
 
   root.Logic = {
-    HEAD_START, CATEGORY_BONUS, GOLD_BONUS, COMBO_MS, ALL_WEEK, dayKey, keyDate, addDays, daysBetween, freshState, upgrade,
+    after, HEAD_START, CATEGORY_BONUS, GOLD_BONUS, COMBO_MS, ALL_WEEK, dayKey, keyDate, addDays, daysBetween, freshState, upgrade,
     roman, short, brief, split, due, leaves, worth, tasks, open, ticksOf, catDone, progress, rollMultiplier, nextCombo, tick, untick, settle, merge, missing, same, stars, isGold,
     isRest, heat, streak, rollover, msLeft, dread, missesInWeek,
   };

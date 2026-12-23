@@ -24,15 +24,15 @@ Your habits and days are saved on your own device: in the browser, in the Window
 
 ## Windows app
 
-- A bubble at the edge of the screen shows the hours left, the number of open habits and a ring that fills with the day. Click it to open the page in a panel beside it. Drag or throw it to move it.
-- The panel closes when you click elsewhere. **Big window** in the menu opens the wide view.
-- **Start with Windows** is in the menu too. The icon beside the clock can quit the app.
+- A small tab in a corner of the screen shows the number of open habits and a line that fills with the day. Click it to unfold the page. Drag it to another corner, or choose the position and padding in the settings; **Free** leaves it where you drop it.
+- It stays open and on top until you fold it with the arrow. The cross closes HabitHell. **Big window** in the settings opens the wide view.
+- **Start with Windows** is in the settings too. The icon beside the clock can quit the app.
 
 To build it, install the [.NET SDK](https://dotnet.microsoft.com/download) 9 or newer and run `windows\build.bat`. It leaves `HabitHell.exe` in this folder and starts it. The app needs the .NET 9 desktop runtime and Microsoft's WebView2, which is part of Windows 11.
 
 ## Connect the PC and the phone
 
-Choose **Connect phone** in the menu on the PC. Then choose **Connect PC** in the menu on the phone and point the phone at the code.
+Choose **Connect phone** in the settings on the PC, under **Phone app**. Then choose **Connect PC** in the settings on the phone, under **PC**, and point the phone at the code.
 
 - Both then show the same habits, days and halos. A tick on one reaches the other within seconds, even with the phone app closed, as long as its bubble is on.
 - Changes made offline are merged once both are online at the same time. The relay between them stores nothing.
@@ -49,7 +49,7 @@ The app is this same page packed into an APK, with what a browser cannot do:
 - Stronger vibration, and sound from the first second.
 - It uses the internet only to reach a connected PC.
 
-**Bubble** and **Reminders** switch on and off in the menu at the top right. The app needs Android 8 or newer.
+**Bubble** and **Reminders** switch on and off in the settings, behind the gear at the top right. The app needs Android 8 or newer.
 
 To build it, install [Android Studio](https://developer.android.com/studio) and run `android\build.bat`. It leaves `HabitHell.apk` in this folder, signed with your PC's debug key. An APK built on another PC does not update it.
 
@@ -57,7 +57,7 @@ To build it, install [Android Studio](https://developer.android.com/studio) and 
 
 Open `index.html` in a browser. There is nothing to install or build. Turn your sound up.
 
-**Test lab**, in the menu at the top right, changes the time, forces a crit and skips days, so you can see a whole day in a minute. It never touches your real days.
+**Test lab**, in the settings, changes the time, forces a crit and skips days, so you can see a whole day in a minute. It never touches your real days.
 
 | File | What it holds |
 |---|---|
@@ -70,11 +70,11 @@ Open `index.html` in a browser. There is nothing to install or build. Turn your 
 | `tablets.js` | The two stone tablets and the order of the habits on them |
 | `fx.js` | 3D halos, fireballs, sparks, rays, shake and flash |
 | `gaze.js` | Where the pointer is, for everything that follows it |
-| `words.js` | The lines it says to you |
+| `words.js` | The lines it says to you, which **Quotes** in the settings can change |
 | `sync.js` | The encrypted link between the PC and the phone |
 | `qr.js` | Draws the code that the phone scans |
 | `sync.html` | The hidden page that keeps the link alive while the Android app is closed |
-| `windows/` | The Windows app around these files: `Program.cs`, `Panel.cs`, `Bubble.cs` and `Lens.cs` |
+| `windows/` | The Windows app around these files: `Program.cs`, `Panel.cs` and `Pane.cs` |
 | `android/` | The Android app around these files: `MainActivity.kt`, `BubbleService.kt`, `LensView.kt`, `Spring.kt`, `Nags.kt`, `Link.kt` and `Day.kt` |
 | `app.js` | The screen, the hold, the comedown, the golden day and the midnight screen |
 

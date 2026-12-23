@@ -5,7 +5,7 @@
   const gl = canvas.getContext('webgl', { alpha: false, antialias: false });
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const CH = 232, CW = 150, COLON = 46, RANGE = 34;
-  let u = null, tex, shown = '', rows = [], TW = 0, TH = 0, scale = 1, slow = 0, beat = 0, owed = 0;
+  let u = null, tex, shown = '', rows = [], TW = 0, TH = 0, scale = 1, slow = 0, beat = 0, owed = 0, laid = '', put = [];
   const cells = {};
 
   // ---- Distance field of one character ----
@@ -43,7 +43,8 @@
     }
     edt(out, w, CH); edt(inn, w, CH);
     const data = new Uint8Array(w * CH);
-    for (let i = 0; i < data.length; i++) data[i] = Math.max(0, Math.min(255, (.5 - (Math.sqrt(out[i]) - Math.sqrt(inn[i])) / (2 * RANGE)) * 255));
+    // Row 0 of a texture is the bottom of the picture.
+    for (let y = 0, i = 0; y < CH; y++) for (let x = 0; x < w; x++, i++) data[(CH - 1 - y) * w + x] = Math.max(0, Math.min(255, (.5 - (Math.sqrt(out[i]) - Math.sqrt(inn[i])) / (2 * RANGE)) * 255));
     return (cells[ch] = { w, data });
   }
 
@@ -123,17 +124,23 @@ void main(){
   function upload(text) {
     rows = tall() ? text.split(':') : [text];
     TW = Math.max(...rows.map((r) => [...r].reduce((n, c) => n + cell(c).w, 0))); TH = CH * rows.length;
-    const data = new Uint8Array(TW * TH);
+    // Mostly one digit changes, so only that one travels to the graphics chip.
+    const fits = TW + 'x' + TH, fresh = fits !== laid;
+    if (fresh) { laid = fits; put = []; gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, TW, TH, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, new Uint8Array(TW * TH)); }
+    let n = 0;
     rows.forEach((row, j) => {
       let x = 0;
       for (const ch of row) {
         const c = cell(ch);
-        // Row 0 of the texture is the bottom of the picture.
-        for (let y = 0; y < CH; y++) data.set(c.data.subarray(y * c.w, (y + 1) * c.w), (TH - 1 - (j * CH + y)) * TW + x);
-        x += c.w;
+        if (put[n] !== ch) { put[n] = ch; gl.texSubImage2D(gl.TEXTURE_2D, 0, x, TH - (j + 1) * CH, c.w, CH, gl.LUMINANCE, gl.UNSIGNED_BYTE, c.data); }
+        x += c.w; n++;
       }
     });
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, TW, TH, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, data);
+  }
+  // The digits still to come are made while nothing else happens, so no second has to wait for one.
+  function ahead(left = [...'0123456789']) {
+    if (!left.length) return;
+    (root.requestIdleCallback || setTimeout)(() => { cell(left[0]); ahead(left.slice(1)); }, { timeout: 4000 });
   }
   function size() {
     canvas.width = Math.round(innerWidth * scale); canvas.height = Math.round(innerHeight * scale);
@@ -141,6 +148,7 @@ void main(){
     shown = '';
   }
   addEventListener('resize', size); size();
+  if (u) setTimeout(ahead, 1200);
 
   root.Back = {
     beat(n) { beat = Math.max(beat, n); },

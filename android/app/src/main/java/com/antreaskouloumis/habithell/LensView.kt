@@ -80,7 +80,7 @@ class LensView(context: Context, private val radius: Float) : View(context) {
         const val CELLS = 20
 
         /** Half the icon's width as a share of the ball's radius, before the lens enlarges it. */
-        const val ICON = 0.67f
+        const val ICON = 0.60f
 
         /** The icon sits a little higher, clear of the time below it. */
         const val LIFT = 0.03f

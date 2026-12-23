@@ -20,6 +20,8 @@ import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewOutlineProvider
 import android.view.WindowInsets
 import android.webkit.JavascriptInterface
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.widget.FrameLayout
 import android.widget.Toast
@@ -70,6 +72,7 @@ open class MainActivity : Activity() {
             askedOverlay = false
             if (Settings.canDrawOverlays(this)) turnBubble(true)
         } else BubbleService.start(this)
+        askAboutNotices()
     }
 
     override fun onStop() {
@@ -78,6 +81,11 @@ open class MainActivity : Activity() {
         Link.release(this)
         BubbleService.refresh()
         super.onStop()
+    }
+
+    /** A closed panel waits behind the other apps with its page ready, so the next tap on the bubble shows it at once. */
+    override fun finish() {
+        if (!floating || !moveTaskToBack(true)) super.finish()
     }
 
     override fun onDestroy() {
@@ -110,7 +118,15 @@ open class MainActivity : Activity() {
         settings.allowContentAccess = false
         // The layout fills exactly one screen, so the system's text size cannot stretch it
         settings.textZoom = 100
-        webViewClient = Files(applicationContext)
+        webViewClient = object : Files(applicationContext) {
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean { recreate(); return true }
+
+            // The only address the app opens is the author's website, in the browser
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                if (request.url.host == "www.antreaskouloumis.com") runCatching { startActivity(Intent(Intent.ACTION_VIEW, request.url)) }
+                return true
+            }
+        }
         addJavascriptInterface(Screen(), "HabitHellApp")
         loadUrl(Link.HOME + "index.html")
     }
@@ -123,7 +139,10 @@ open class MainActivity : Activity() {
         fun nags() = Store.has(app, "nags", true) && allowed()
 
         @JavascriptInterface
-        fun setBubble(on: Boolean) = runOnUiThread { turnBubble(on) }
+        fun setBubble(on: Boolean) = runOnUiThread {
+            turnBubble(on)
+            if (on && !allowed() && Settings.canDrawOverlays(app)) askNotices()
+        }
 
         @JavascriptInterface
         fun setNags(on: Boolean) = runOnUiThread {
@@ -178,9 +197,26 @@ open class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(code: Int, names: Array<String>, results: IntArray) {
         redraw()
+        // The running bubble's notification appears only when it is posted again
+        if (allowed()) BubbleService.start(this)
         if (results.isEmpty()) return
         if (!Store.has(this, "asked")) offerBubble()
         else if (!allowed()) Toast.makeText(this, R.string.nags_blocked, Toast.LENGTH_LONG).show()
+    }
+
+    /** Once more when the bubble is on without its notification, because that is also where it turns off. */
+    private fun askAboutNotices() {
+        if (allowed() || !Store.has(this, "bubble") || Store.has(this, "toldNotices")) return
+        Store.set(this, "toldNotices", true)
+        AlertDialog.Builder(this).setMessage(R.string.notices_ask)
+            .setPositiveButton(R.string.allow) { _, _ -> openNotices() }
+            .setNegativeButton(R.string.not_now, null).show()
+    }
+
+    /** Android shows its own question only twice, its settings always work. */
+    private fun openNotices() {
+        if (shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) askNotices()
+        else startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
     }
 
     private fun offerBubble() {

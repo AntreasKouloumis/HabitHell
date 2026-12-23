@@ -41,7 +41,7 @@ static class Program
     }
 }
 
-/// <summary>What the page leaves for the bubble: how many habits are open, and how bad it is.</summary>
+/// <summary>What the page leaves for the tab: how many habits are open, and how bad it is.</summary>
 record Brief(int Open, int Total, float Dread)
 {
     public static Brief? Read(string json)
@@ -58,9 +58,18 @@ record Brief(int Open, int Total, float Dread)
 /// <summary>The settings of this PC. The link's secret is encrypted for this Windows account.</summary>
 class Settings
 {
+    /// <summary>The tab shows while the page is folded away. It kept the name of the bubble it once was.</summary>
     public bool Bubble { get; set; } = true;
-    public bool Left { get; set; }
-    public float Height { get; set; } = 0.5f;
+    public string Corner { get; set; } = "BottomRight";
+    public int PadX { get; set; } = 12;
+    public int PadY { get; set; } = 12;
+    public int FreeLeft { get; set; }
+    public int FreeBottom { get; set; }
+
+    public static readonly Dictionary<string, string> Corners = new()
+    {
+        ["BottomLeft"] = "Bottom left corner", ["BottomRight"] = "Bottom right corner", ["TopLeft"] = "Top left corner", ["TopRight"] = "Top right corner", ["Free"] = "Free",
+    };
     public string? Screen { get; set; }
     public string? Sealed { get; set; }
 
@@ -121,22 +130,20 @@ static class Startup
     }
 }
 
-/// <summary>Holds the tray icon, the bubble and the panel together.</summary>
+/// <summary>Holds the tray icon and the folding window together.</summary>
 class Shell : ApplicationContext
 {
     public readonly Settings Settings = Settings.Load();
     readonly NotifyIcon tray;
-    readonly Bubble bubble;
     readonly Panel panel;
 
     public Shell(bool quiet)
     {
-        bubble = new Bubble(this);
         panel = new Panel(this);
         tray = new NotifyIcon { Icon = AppIcon(), Text = "HabitHell", Visible = true, ContextMenuStrip = Menu() };
         tray.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) Toggle(); };
         panel.Start();
-        if (Settings.Bubble) bubble.Show();
+        if (Settings.Bubble) panel.Show();
         if (!quiet) Open();
     }
 
@@ -146,35 +153,38 @@ class Shell : ApplicationContext
     {
         var menu = new ContextMenuStrip();
         menu.Items.Add("Open HabitHell", null, (_, _) => Open());
-        var show = menu.Items.Add("Bubble", null, (_, _) => SetBubble(!Settings.Bubble));
+        var show = menu.Items.Add("Tab", null, (_, _) => SetBubble(!Settings.Bubble));
+        var place = new ToolStripMenuItem("Position");
+        foreach (var (key, name) in Settings.Corners) place.DropDownItems.Add(name, null, (_, _) => panel.MoveTo(key, Settings.PadX, Settings.PadY)).Tag = key;
+        menu.Items.Add(place);
+        menu.Items.Add("Settings", null, (_, _) => panel.ShowSettings());
         menu.Items.Add("Quit", null, (_, _) => Quit());
-        menu.Opening += (_, _) => ((ToolStripMenuItem)show).Checked = Settings.Bubble;
+        menu.Opening += (_, _) =>
+        {
+            ((ToolStripMenuItem)show).Checked = Settings.Bubble;
+            foreach (ToolStripMenuItem item in place.DropDownItems) item.Checked = (string?)item.Tag == Settings.Corner;
+        };
         return menu;
     }
 
-    public void Open() => panel.Open(bubble.Visible ? bubble.Spot : null);
+    public void Open() => panel.Unfold();
 
-    public void Toggle()
-    {
-        // The click that lands here has just closed the panel by taking its focus
-        if (panel.Visible || panel.JustClosed) panel.Hide(); else Open();
-    }
+    public void Toggle() { if (panel.Unfolded) panel.Fold(); else panel.Unfold(); }
 
     public void SetBubble(bool on)
     {
         Settings.Bubble = on;
         Settings.Save();
-        if (on) bubble.Show(); else bubble.Hide();
+        if (!panel.Unfolded) panel.Fold();
         panel.Tell();
     }
 
-    public void SetBrief(Brief? brief) => bubble.Set(brief);
+    public void SetBrief(Brief? brief) => panel.Set(brief);
 
     public void Quit()
     {
         tray.Visible = false;
         panel.Dispose();
-        bubble.Dispose();
         ExitThread();
     }
 }

@@ -6,6 +6,8 @@
     <string name="turn_off">Turn off</string>
     <string name="not_now">Not now</string>
     <string name="bubble_on">The HabitHell bubble is on</string>
+    <string name="notices_ask">Allow notifications? HabitHell then shows that its bubble is on, with a button to turn it off, and it can remind you.</string>
+    <string name="allow">Allow</string>
     <string name="nags_blocked">Notifications are blocked. Allow them for HabitHell in Android\'s settings.</string>
     <string name="pair_ask">Connect with the PC that made this code? Both will share the same habits and days.</string>
     <string name="pair">Connect</string>
@@ -37,5 +39,7 @@
         <item name="android:windowExitAnimation">@anim/panel_out</item>
         <item name="android:activityCloseExitAnimation">@anim/panel_out</item>
         <item name="android:taskCloseExitAnimation">@anim/panel_out</item>
+        <item name="android:taskToBackExitAnimation">@anim/panel_out</item>
+        <item name="android:taskToFrontEnterAnimation">@anim/panel_in</item>
     </style>
 </resources>
