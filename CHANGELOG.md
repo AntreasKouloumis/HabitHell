@@ -3,7 +3,7 @@
 ## Unreleased
 
 - On Windows the bubble is now a small tab that unfolds into the page, the same size as LaunchWick's folded tab. It shows the open habits, sits in any corner with its own padding or anywhere you drop it, and stays open until you fold it.
-- The bubble on Android is a glass ball now, with a larger flame behind a fisheye lens and the ring around its rim.
+- The bubble on Android is a glass ball now, with a larger flame behind a fisheye lens and the ring around its rim. It is a quarter smaller, so it covers less of the app below it.
 - The Android app reminds you every hour from 8:00 to 23:00 and at 23:30, each time with another quote from your list. It also tells you when your multiplier has run out.
 - The bubble gives way under a press, springs to the side, can be thrown and snaps into the cross with a buzz. The panel slides up faster.
 - The cross that turns the bubble off starts small, grows and leans toward the bubble as it comes closer, and heats up when it holds it. Let go and it swallows the bubble and bursts into sparks. The thin line around it is gone.
