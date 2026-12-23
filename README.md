@@ -4,12 +4,12 @@
 
 HabitHell is a habit tracker that makes finishing a habit feel huge and ignoring it feel bad. Every tick is a jackpot of halos, sparks and sound. Then the colour drains, and it shows you what you still owe today.
 
-> Eternal damnation, or clean a dish.
+> Your conscience, as a highly addictive mobile game.
 
 ## How it works
 
 - Habits are categories with subtasks, like Exercise with 10k steps and Hit the gym. Hold a subtask until it slams shut.
-- Some ticks pay 2x, 5x or, rarely, 20x. Every tick also starts an hour in which the next one pays 2x, then 3x, up to 5x. After the 5x it starts over.
+- Some ticks pay 2x, 5x or, rarely, 20x. Every tick also starts an hour in which the next one pays 2x, then 3x, up to 5x. It stays at 5x for as long as each tick comes within the hour.
 - Your habits are carved into two stone tablets and numbered with Roman numerals, like commandments. Each one shows its halos inside a dark ring, which lights up as a golden halo when it is done. Open ones rise to the top, finished ones burn into the stone, get crossed out and sink. A tablet with nothing left to do cracks open with light, bursts into pieces and locks back together. All of them are always visible.
 - Between the tablets, a glass vial of magma burns higher with every tick, and the halo above it lights up as the day fills.
 - The time left today stands behind everything as a giant countdown that turns to follow your mouse.
@@ -45,7 +45,7 @@ Choose **Pair a phone** in the settings on the PC, under **Phone app**. Then cho
 The app is this same page packed into an APK, with what a browser cannot do:
 
 - A bubble over your other apps shows the hours left, the number of open habits and a ring that fills with the day. It throbs harder toward midnight. Tap it for the page in a sheet, or drag it onto the cross to turn it off.
-- Reminders at 8:00, 13:00, 18:00, 21:00, 22:30 and 23:30. They stop once the day is done. Android may deliver them some minutes late.
+- A reminder with a quote every hour from 8:00 to 23:00, and a last one at 23:30. Another one tells you when your multiplier runs out. They stop once the day is done. Android may deliver them late, less so while the bubble is on.
 - Stronger vibration, and sound from the first second.
 - It uses the internet only to reach a connected PC.
 
@@ -86,4 +86,4 @@ node --test
 
 ## License
 
-All rights reserved. Made by [Antreas Kouloumis](https://www.antreaskouloumis.com).
+MIT. Made by [Antreas Kouloumis](https://www.antreaskouloumis.com).

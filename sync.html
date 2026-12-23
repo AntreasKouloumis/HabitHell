@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <title>HabitHell sync</title>
 <script src="logic.js"></script>
+<script src="words.js"></script>
 <script src="sync.js"></script>
 <script>
   const KEY = 'habithell.v1', phone = window.HabitHellApp, L = Logic;
@@ -18,7 +19,7 @@
   function put(next) {
     state = L.merge(load(), next);
     localStorage.setItem(KEY, JSON.stringify(state));
-    phone.day(JSON.stringify(L.brief(state, Date.now())));
+    phone.day(JSON.stringify(L.brief(state, Date.now(), Words.lines(state.quotes))));
   }
   // The PC's name is kept with the link, so the settings can show it at any time.
   function named(name) {

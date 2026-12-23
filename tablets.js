@@ -31,7 +31,7 @@
       s.empty.hidden = s.sum > 0;
     }
     // Both tablets always have the same height, however the tasks are split.
-    const phone = innerWidth < 760, top = parseFloat(getComputedStyle(sides[0].slab).getPropertyValue('--top')), foot = phone ? 16 : 20;
+    const phone = innerWidth < 760, top = parseFloat(getComputedStyle(sides[0].slab).getPropertyValue('--top')), foot = phone ? 22 : 34;
     const room = $('left').clientHeight - 8 - top - foot, tall = Math.min(room, (phone ? 50 : 54) * Math.max(3, ...sides.map((s) => s.sum)));
     for (const s of sides) {
       const unit = Math.min(tall / Math.max(1, s.sum), phone ? 58 : 66);
@@ -55,7 +55,7 @@
       const w = s.slab.offsetWidth, h = s.slab.offsetHeight, size = w + 'x' + h;
       if (size === s.cut || !w) continue;
       s.cut = size; s.wide = w - 14; s.high = h - 14;
-      Stone.carve(s.stone, w, h, { dir: s.n ? 1 : -1, shift: s.n * 733 }).then(() => s.slab.classList.remove('uncut'));
+      Stone.carve(s.stone, w, h, { dir: s.n ? 1 : -1, shift: s.n * 733, tone: s.n ? Stone.SAND : Stone.COOL }).then(() => s.slab.classList.remove('uncut'));
     }
   }
 

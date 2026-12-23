@@ -26,7 +26,7 @@
     if (sync) sync.push();
   }
 
-  const tellShell = () => { if (phone) phone.day(JSON.stringify(L.brief(state, now()))); };
+  const tellShell = () => { if (phone) phone.day(JSON.stringify(L.brief(state, now(), Words.lines(state.quotes)))); };
   // What the other device did. A newer save here is never lost, because both are merged.
   function absorb(other) {
     const mine = lab ? load() : state, merged = L.merge(mine, other);
@@ -159,7 +159,7 @@
     }
     const left = L.daysBetween(key, `${yearOf}-12-31`) + 1;
     const golden = Object.keys(state.days).filter((k) => k.startsWith(yearOf) && state.days[k].gold).length;
-    write($('daysLeft'), left); write($('daysLeftWord'), left === 1 ? 'day' : 'days'); $('daysLeft').parentNode.title = `Golden days in ${yearOf}, and days left in it`;
+    write($('daysLeft'), left); write($('daysLeftWord'), left === 1 ? 'day left' : 'days left'); $('daysLeft').parentNode.title = `Golden days in ${yearOf}, and days left in it`;
     write($('goldDays'), golden);
     drawDay(key);
   }
@@ -642,6 +642,11 @@
     d.addEventListener('close', back, { once: true });
     win.addEventListener('pagehide', () => { if (d.open) d.close(); });
   }
+  // The keyboard of a phone makes the page shorter, after the field already got its place.
+  window.addEventListener('resize', () => {
+    const field = document.activeElement;
+    if (field.matches('dialog textarea, dialog input:not([type=checkbox])')) field.scrollIntoView({ block: 'center' });
+  });
   // The pages of the settings, with their names on the left. The arrow keys move between them.
   const tabs = [...document.querySelectorAll('#settings [role=tab]')];
   function turnTo(tab) {
@@ -677,12 +682,25 @@
         field.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); field.blur(); } };
         x.title = 'Remove'; x.setAttribute('aria-label', 'Remove this quote');
         li.append(field, x);
-        if (q.when) { const when = document.createElement('small'); when.textContent = 'Only while a habit with one of these words is open: ' + q.when.join(', '); li.append(when); }
+        // The words that tie a quote to habits. Praise comes after any habit, so it has none.
+        if (list === quotes.drive) {
+          const rule = document.createElement('label'), words = document.createElement('input');
+          words.type = 'text'; words.maxLength = 120; words.spellcheck = false; words.autocomplete = 'off'; words.placeholder = 'any habit, or words like gym, train';
+          words.value = (q.when || []).join(', ');
+          words.title = 'Shows only while an open habit or its category contains one of these words. Separate them with commas. Leave it empty to show the quote any time.';
+          words.oninput = () => { q.when = words.value.split(','); };
+          words.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); words.blur(); } };
+          rule.className = 'rule'; rule.append('Only for', words); li.append(rule);
+        }
         return li;
       }));
     }
   }
-  const tidyQuotes = () => Object.fromEntries(['drive', 'win'].map((kind) => [kind, quotes[kind].map((q) => ({ ...q, text: q.text.replace(/\s+/g, ' ').trim() })).filter((q) => q.text)]));
+  const tidyWords = (list = []) => [...new Set(list.map((w) => w.replace(/\s+/g, ' ').trim().toLowerCase()).filter(Boolean))];
+  const tidyQuotes = () => Object.fromEntries(['drive', 'win'].map((kind) => [kind, quotes[kind].map((q) => {
+    const when = tidyWords(q.when);
+    return { text: q.text.replace(/\s+/g, ' ').trim(), ...(when.length && { when }) };
+  }).filter((q) => q.text)]));
   // New ones start at the top of their list.
   for (const [id, kind, list] of [['addDrive', 'drive', 'quoteDrive'], ['addWin', 'win', 'quoteWin']]) {
     $(id).onclick = () => { quotes[kind].unshift({ text: '' }); drawQuotes(); $(list).querySelector('textarea').focus(); };

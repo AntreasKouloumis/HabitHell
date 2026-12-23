@@ -1,5 +1,5 @@
-// Solid stone, made in code: a height map of sandstone with grain, pits and a worn rim with chunks knocked out of it, lit from the top left.
-// Its side is rock too: broken facets that catch the light at the front edge and fade into the dark behind.
+// Solid stone, made in code: a height map of pale limestone with soft brush ridges, pits and a rough rim broken in scallops, lit from the top right.
+// Its side is rock too: the same stone in shade, in broad strokes that catch the light at the front edge and fade into the dark behind.
 // Cutting takes a moment, so it happens on another thread, and every finished slab is kept for the next start.
 (function (root) {
   // Runs in the worker as well, so it uses nothing from outside itself.
@@ -17,57 +17,104 @@
     }
     function fbm(x, y, n) { let v = 0, a = .5; for (let i = 0; i < n; i++) { v += a * noise(x, y); x = x * 2.03 + 11.7; y = y * 2.03 + 5.3; a *= .5; } return v; }
     const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    // One dab of a broad brush: the nearest of a scatter of cells, each with its own direction, bristles and tone.
+    const dabs = [0, 0];
+    function dab(x, y, size) {
+      const gx = Math.floor(x / size), gy = Math.floor(y / size);
+      let best = 1e9, next = 1e9, ridge = 0, tint = 0;
+      for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) {
+        const at = (((gy + b) & 255) * N + ((gx + a) & 255)), q = lattice[at], o = lattice[(at + 7919) & 65535], z = lattice[(at + 30011) & 65535];
+        const dx = x - (gx + a + q) * size, dy = y - (gy + b + o) * size, turn = -.5 + (z - .5) * 1.7, c = Math.cos(turn), sn = Math.sin(turn);
+        const u = dx * c + dy * sn, v = dy * c - dx * sn, far = u * u * .35 + v * v * 1.7 + (noise(x * .13, y * .13) - .5) * size * size * 1.1;
+        if (far < best) { next = best; best = far; ridge = noise(u * .035 + q * 90, v * .62 + o * 90) + v / size * .5; tint = z; } else if (far < next) next = far;
+      }
+      const seam = smooth(0, size * size * .5, next - best);
+      dabs[0] = ridge * seam; dabs[1] = (tint - .5) * seam;
+      return dabs;
+    }
     // The face of a slab as pixels. `rim` scales the worn edge, so small plates keep a calm middle.
-    return function face(w, h, k, { shift = 0, radius = 12, rim = 1, tone, dir = 1, depth = 19 }) {
+    return function face(w, h, k, { shift = 0, radius = 24, rim = 1, tone, dir = 1, depth = 17 }) {
       const W = Math.round((w + PAD * 2) * k), H = Math.round((h + PAD * 2) * k), a = w / 2;
-      const hgt = new Float32Array(W * H), edge = new Float32Array(W * H), crack = new Float32Array(W * H), px = new Uint8ClampedArray(W * H * 4);
+      const hgt = new Float32Array(W * H), edge = new Float32Array(W * H), crack = new Float32Array(W * H), hue = new Float32Array(W * H), rock = new Float32Array(W * H), cut = new Float32Array(W * H), px = new Uint8ClampedArray(W * H * 4);
       // Chunks knocked out of the rim: `bite` is how deep a point lies inside one, `gone` is where the outline itself is broken.
       const bite = new Float32Array(W * H), gone = new Float32Array(W * H).fill(99), size = Math.sqrt(rim);
       let dice = Math.round(shift) % 9973 + 17;
       const roll = () => (dice = dice * 16807 % 2147483647) / 2147483647;
       for (let i = 0; i < 5; i++) roll();
-      for (let t = roll() * 30; t < 2 * (w + h); t += (26 + roll() * 62) * size) {
+      for (let t = roll() * 30; t < 2 * (w + h); t += (54 + roll() * 90) * size) {
         const [cx, cy] = t < w ? [t, 0] : t < w + h ? [w, t - w] : t < 2 * w + h ? [2 * w + h - t, h] : [0, 2 * (w + h) - t];
-        // Only the top has room for big ones, everywhere else the words come close to the rim.
-        const r = (7 + roll() ** 2 * (t < w ? 24 : 9)) * size, turn = roll() * 3, c = Math.cos(turn), s = Math.sin(turn);
-        const i0 = Math.max(0, Math.floor((cx - r * 1.5 + PAD) * k)), i1 = Math.min(W, Math.ceil((cx + r * 1.5 + PAD) * k)), j0 = Math.max(0, Math.floor((cy - r * 1.5 + PAD) * k)), j1 = Math.min(H, Math.ceil((cy + r * 1.5 + PAD) * k));
+        // The top, the bottom and the outer side break in big scallops, everywhere else the words come close to the rim.
+        const outer = dir > 0 ? t >= w && t < 2 * w + h : t >= w + h;
+        const r = (8 + (outer ? 4 + roll() * 13 : roll() ** 2 * (t < w ? 18 : 8))) * size, turn = roll() * 3, c = Math.cos(turn), s = Math.sin(turn);
+        const i0 = Math.max(0, Math.floor((cx - r * 2.1 + PAD) * k)), i1 = Math.min(W, Math.ceil((cx + r * 2.1 + PAD) * k)), j0 = Math.max(0, Math.floor((cy - r * 2.1 + PAD) * k)), j1 = Math.min(H, Math.ceil((cy + r * 2.1 + PAD) * k));
         for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) {
           const x = i / k - PAD - cx, y = j / k - PAD - cy, u = Math.abs(x * c + y * s), v = Math.abs(y * c - x * s), at = j * W + i;
-          const far = Math.max(u * .82, v, (u + v) * .74) + (noise(i / k * .16 + t, j / k * .16) - .5) * r * .45;
+          const far = Math.hypot(u * .85, v) + ((noise(i / k * .09 + t, j / k * .09) - .5) * .8 + (noise(i / k * .22 + t, j / k * .22) - .5) * .4) * r;
           if (r - far > bite[at]) bite[at] = r - far;
-          if (far - r * .42 < gone[at]) gone[at] = far - r * .42;
+          // The wear fades out before the square that is searched ends, or its sides show as straight lines.
+          const wear = far - r * .42 + 30 * smooth(r * 1.1, r * 1.75, Math.hypot(u * .85, v));
+          if (wear < gone[at]) gone[at] = wear;
         }
       }
+      // Cracks that run down from the top edge, in straight pieces that get thinner, with one branch. The long ones keep to the margins, clear of the words.
+      const vein = (x, y, turn, long, wide, fork) => {
+        let kink = 5, split = long * (.35 + roll() * .2);
+        for (let s = 0; s < long; s += .5) {
+          const r = wide * (1 - s / long) + .55, i0 = Math.max(0, Math.floor((x - r + PAD) * k)), i1 = Math.min(W - 1, Math.ceil((x + r + PAD) * k)), j0 = Math.max(0, Math.floor((y - r + PAD) * k)), j1 = Math.min(H - 1, Math.ceil((y + r + PAD) * k));
+          for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+            const far = Math.hypot(i / k - PAD - x, j / k - PAD - y), at = j * W + i;
+            cut[at] = Math.max(cut[at], Math.min(1, (1 - far / r) * 1.6));
+            if (y < 16) gone[at] = Math.min(gone[at], far - r * 1.5 * (1 - y / 16) + 30 * smooth(r * .6, r, far));
+          }
+          if ((kink -= .5) <= 0) { kink = 6 + roll() * 11; turn = Math.PI / 2 + (turn < Math.PI / 2 ? 1 : -1) * (.12 + roll() * .75); }
+          if (fork && (split -= .5) <= 0) { fork = false; vein(x, y, turn + (turn < Math.PI / 2 ? .9 : -.9), (long - s) * .55, wide * .5, false); }
+          x += Math.cos(turn) * .5; y += Math.sin(turn) * .5;
+        }
+      };
+      const tight = w < 260 ? .55 : 1;
+      for (const [at, long] of dir > 0 ? [[.1, 135], [.45, 40], [.9, 74]] : [[.15, 128], [.55, 40], [.94, 112]]) vein(at * w, -3, Math.PI / 2 + (roll() - .5) * .7, long * tight, 2.7 * Math.sqrt(tight), long > 50);
+      // Raw rock runs along the bottom and the outer side only. `band` is how wide it is.
+      const band = w < 260 ? 20 : 25;
+      // Broken rock: facets that meet in sharp ridges, in two sizes, with grain on top.
+      const crag = (px, py) => { const x = px * .82 + py * .57, y = py * .82 - px * .57, q = noise(x * .02 + 7, y * .02) * 22; return (1 - Math.abs(noise(x * .034 + q * .03, y * .03) * 2 - 1)) * 17 + (1 - Math.abs(noise(x * .085 + 20, y * .075 + q * .05) * 2 - 1)) * 8 + fbm(x * .16, y * .16, 3) * 6 + noise(x * .8, y * .8) * .9; };
       for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
         const x = i / k - PAD, y = j / k - PAD, at = j * W + i;
         const qx = Math.abs(x - a) - a + radius, qy = Math.abs(y - h / 2) - h / 2 + radius;
         const d = radius - Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) - Math.min(Math.max(qx, qy), 0);
-        if (d < -8) { edge[at] = -9; continue; }
+        if (d < -11) { edge[at] = -9; continue; }
         const nx = x + shift, ny = y + shift * .7;
-        const e = Math.min(gone[at], d - 1 - 3 * smooth(.52, .85, noise(nx * .06, ny * .06)) - 1.3 * noise(nx * .3, ny * .3));
+        // `wild` is 1 next to the bottom and the outer side, 0 next to the top and the thermometer.
+        const ox = nx * .82 + ny * .57, oy = ny * .82 - nx * .57, near = Math.min(dir > 0 ? w - x : x, h - y), wild = smooth(-6, 20, Math.min(dir > 0 ? x : w - x, y) - near);
+        const calm = d - 1 - 7 * rim * smooth(.3, .8, noise(nx * .021 + 40, ny * .021)) - 3 * smooth(.52, .85, noise(nx * .06, ny * .06)) - 1.3 * noise(nx * .3, ny * .3);
+        const torn = d + 4 - 13 * smooth(.2, .85, noise(ox * .026 + 40, oy * .026)) - 8 * noise(ox * .07, oy * .07) - 2.5 * noise(ox * .16, oy * .16) - 1.6 * noise(nx * .3, ny * .3);
+        const e = Math.min(gone[at], calm + (torn - calm) * wild), raw = rock[at] = wild * (1 - smooth(-11, 9, near - band - (noise(ox * .045 + 80, oy * .045) - .5) * 20 - (noise(ox * .14 + 50, oy * .14) - .5) * 9));
         edge[at] = e;
         // Weather eats at the rim and leaves the middle calm, so the letters stay easy to read.
-        const worn = 1 - smooth(4 * rim, 46 * rim, e), pit = smooth(.58, .72, fbm(nx * .1 + ny * .04 + 9, ny * .11 - nx * .05, 3));
-        crack[at] = pit * (.25 + worn * .75);
-        hgt[at] = fbm(nx * .013, ny * .016, 3) * 11 + fbm(nx * .08, ny * .09, 3) * (.9 + worn * 6.5) + noise(nx * .55, ny * .55) * (.35 + worn * .8) + noise(nx * 1.1, ny * 1.1) * .4
-          - pit * (.5 + worn * 3) + 15 * Math.sqrt(rim) * Math.sqrt(smooth(-2, 22 * rim, e)) - Math.min(11 * size, bite[at] * 1.15);
+        const worn = 1 - smooth(2 * rim, 24 * rim, e), pit = smooth(.58, .72, fbm(nx * .1 + ny * .04 + 9, ny * .11 - nx * .05, 3));
+        crack[at] = pit * (.08 + worn * .6);
+        const [ridge, tint] = dab(nx, ny, 48); hue[at] = tint;
+        hgt[at] = fbm(nx * .013, ny * .016, 3) * 11 + fbm(nx * .07, ny * .08, 3) * (.7 + worn * 4.5) + ridge * (.2 + worn * 1.3) + noise(nx * .55, ny * .55) * (.16 + worn * .3)
+          - pit * (.12 + worn * 1.6) + 17 * Math.sqrt(rim) * Math.sqrt(smooth(-2, 26 * rim, e)) - 9 * size * smooth(0, 15 * size, bite[at]) - cut[at] * 4.5 + raw * (crag(nx, ny) - 13);
       }
       for (let j = 1; j < H - 1; j++) for (let i = 1; i < W - 1; i++) {
         const at = j * W + i, e = edge[at];
         if (e <= -.5) continue;
         const sx = (hgt[at + 1] - hgt[at - 1]) * .5 * k, sy = (hgt[at + W] - hgt[at - W]) * .5 * k, n = 1 / Math.sqrt(sx * sx + sy * sy + 1);
-        const light = Math.max(0, (sx * .46 + sy * .62 + .64) * n), y = j / k, x = i / k;
-        const speck = lattice[(j * 181 + i * 67) & 65535], stain = smooth(.36, .70, fbm((x + shift) * .017 + 60, y * .02, 4));
-        const v = (.20 + 1.04 * light) * (.95 + speck * .10) * (1 - crack[at] * .30) * (1.06 - .20 * y / h) * (1 + .12 * Math.min(1, bite[at] * .5)), p = at * 4;
-        // A rim light from above: a thin bright line where the outline faces up, and a soft fall-off below it.
+        const light = Math.max(0, (-sx * .5 + sy * .55 + .66) * n), y = j / k, x = i / k;
+        const speck = lattice[(j * 181 + i * 67) & 65535], stain = Math.min(1, smooth(.44, .74, fbm((x + shift) * .014 + 60, y * .017, 4)) * .85 + Math.max(0, hue[at]) * .2);
+        const v = (.26 + .98 * light) * (.985 + speck * .03) * (1 + hue[at] * .06) * (1 - crack[at] * .30) * (1 - cut[at] * .62) * (1.04 - .13 * y / h + .07 * (x / w - .5)) * (1 + .12 * Math.min(1, bite[at] * .5)), p = at * 4;
+        // A rim light from above and from the thermometer: a bright line where the outline faces up or inward, and a soft fall-off behind it.
         const m = Math.round(2 * k), rise = j > m && j < H - m && e < 16 ? (Math.max(-3, edge[at + m * W]) - Math.max(-3, edge[at - m * W])) / 4 : 0;
-        const up = smooth(.25, .8, rise) * (1 - smooth(h * .12, h * .2, y - PAD)), glow = up * ((1 - smooth(.6, 3, e)) * .85 + (1 - smooth(1, 15, e)) * .3 * light);
-        for (let c = 0; c < 3; c++) { const base = (tone.face[c] - tone.stain[c] * stain) * v; px[p + c] = base + (RIM[c] - base) * Math.min(1, glow); }
+        const turn = i > m && i < W - m && e < 16 ? (Math.max(-3, edge[at + dir * m]) - Math.max(-3, edge[at - dir * m])) / 4 : 0;
+        const up = smooth(.25, .8, rise) * (1 - smooth(h * .12, h * .2, y - PAD)), inward = smooth(.25, .8, turn) * smooth(w * .3, w * .1, dir > 0 ? x - PAD : w - x + PAD);
+        const glow = Math.max(up, inward) * ((1 - smooth(1.2, 4, e)) * .95 + (1 - smooth(1, 20, e)) * .42);
+        const rust = rock[at] * smooth(.5, .72, fbm((x + shift) * .022 + 11, y * .024 + 90, 4)) * .7;
+        for (let c = 0; c < 3; c++) { const own = tone.face[c] + (tone.rock[c] - tone.face[c]) * rock[at] - tone.stain[c] * stain, base = (own + (tone.rust[c] - own) * rust) * v ** [.88, 1, 1.14][c]; px[p + c] = base + (RIM[c] - base) * Math.min(1, glow); }
         px[p + 3] = Math.min(1, e + .5) * 255;
       }
       // The side. Every point behind the outline looks for the place on it that it was pushed back from.
-      // Its relief is broad broken facets with a little grain, lit like the face but from further away.
-      const rough = (x, y) => Math.abs(noise(x * .075, y * .06) - .5) * 15 + Math.abs(noise(x * .19 + 30, y * .15) - .5) * 5 + noise(x * .6, y * .6) * .9;
+      // Its relief is broad strokes with a little grain, lit like the face but from further away.
+      const rough = (px, py) => { const x = px * .8 + py * .6, y = py * .8 - px * .6; return noise(x * .06, y * .06) * 9 + noise(x * .17 + 30, y * .15) * 4 + noise(x * .5, y * .5) * .9; };
       const solid = (i, j) => (i < 0 || j < 0 || i >= W || j >= H ? -9 : edge[j * W + i]);
       for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
         const p = (j * W + i) * 4, cover = px[p + 3] / 255;
@@ -81,23 +128,26 @@
         // The outer wall or the underside, whichever outline is nearer
         const below = smooth(-5, 5, (dir > 0 ? w - x + n : x + n) - (h - y + n * .8)), away = n / depth;
         const sx = rough(tx + .8, ty) - rough(tx - .8, ty), sy = rough(tx, ty + .8) - rough(tx, ty - .8), relief = Math.max(-.55, Math.min(.7, sx * .22 * -dir + sy * .3));
-        const lip = (1 - smooth(0, 2.4, n)) * .13, dim = (.36 - .15 * below) * (1 - .62 * away ** 1.4) * (1 - .25 * smooth(1.5, 4, n) * (1 - smooth(4, 8, n)));
+        const lip = (1 - smooth(0, 2.2, n)) * .34 * smooth(.35, .65, noise(tx * .09, ty * .09)), dim = (.44 - .17 * below) * (1 - .62 * away ** 1.4) * (1 - .25 * smooth(1.5, 4, n) * (1 - smooth(4, 8, n)));
         const v = (dim * (1 + relief) + lip) * (.95 + lattice[(j * 181 + i * 67) & 65535] * .1);
         // The flames below throw a little red on the underside.
-        const fire = below * .08 * (1 + relief) * smooth(h * .7, h, y), ragged = depth * (.86 + .14 * noise(tx * .12, ty * .12));
+        const fire = below * .08 * (1 + relief) * smooth(h * .7, h, y), ragged = depth * (.62 + .24 * noise(tx * .06 + ty * .04, ty * .06 - tx * .04) + .14 * noise(tx * .15, ty * .15));
         const wall = Math.min(1, on + .5) * Math.max(0, Math.min(1, ragged - n + .5)), alpha = cover + wall * (1 - cover);
         if (!alpha) continue;
-        for (let c = 0; c < 3; c++) px[p + c] = (px[p + c] * cover + (tone.face[c] * [1, .89, .79][c] * v + FIRE[c] * fire) * wall * (1 - cover)) / alpha;
+        for (let c = 0; c < 3; c++) px[p + c] = (px[p + c] * cover + (tone.rock[c] * [1, .93, .84][c] * v * 1.2 + FIRE[c] * fire) * wall * (1 - cover)) / alpha;
         px[p + 3] = alpha * 255;
       }
       return { W, H, px };
     };
   }
 
-  const PAD = 22, VERSION = 'real6';
+  const PAD = 22, VERSION = 'rock2';
   // The colour of the stone, and how much its stains take away
-  const SAND = { face: [222, 178, 136], stain: [34, 42, 44] };
-  const GREY = { face: [170, 168, 168], stain: [38, 37, 36] };
+  // `rock` and `rust` colour the raw edges.
+  const SAND = { face: [238, 221, 194], stain: [44, 52, 58], rock: [172, 142, 106], rust: [164, 94, 46] };
+  // The left tablet stands in cooler light than the right one.
+  const COOL = { face: [218, 211, 198], stain: [44, 45, 44], rock: [156, 141, 120], rust: [150, 94, 56] };
+  const GREY = { face: [170, 168, 168], stain: [38, 37, 36], rock: [150, 148, 148], rust: [150, 130, 115] };
 
   // The worker finds a slab it cut before, or cuts it now and keeps it.
   function work() {
@@ -169,5 +219,5 @@
     };
     new ResizeObserver(() => { clearTimeout(timer); timer = setTimeout(go, cut ? 140 : 0); }).observe(el);
   }
-  root.Stone = { PAD, GREY, carve, plate };
+  root.Stone = { PAD, SAND, COOL, GREY, carve, plate };
 })(window);

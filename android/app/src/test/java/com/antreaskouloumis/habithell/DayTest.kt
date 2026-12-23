@@ -36,12 +36,31 @@ class DayTest {
 
     @Test fun remindersFollowTheDay() {
         val open = Day(listOf("Shower"), 3, 4, false)
-        assertEquals(at(13), Nags.next(at(8)))
+        assertEquals(at(9), Nags.next(at(8)))
+        assertEquals(at(23, 30), Nags.next(at(23)))
         assertEquals(at(8).plusDays(1), Nags.next(at(23, 30)))
         assertEquals("30 minutes left.", Nags.words(open, at(23, 30))?.first)
         assertEquals("Yesterday is gone forever now.", Nags.words(Day(listOf("A"), 1, 0, true), at(8))?.first)
         assertNull(Nags.words(Day(emptyList(), 3, 5, false), at(23, 30)))
         assertNull(Nags.words(open, at(0, 5)))
+    }
+
+    @Test fun quotesFitWhatIsOpenAndTakeTurns() {
+        val lines = """{"quotes":[{"text":"Go."},{"text":"Lift.","when":["gym"]}]}"""
+        assertEquals(listOf("Go."), Day.quotes(lines, listOf("Read")))
+        assertEquals(listOf("Go.", "Lift."), Day.quotes(lines, listOf("Hit the GYM")))
+        assertEquals(emptyList<String>(), Day.quotes("{}", listOf("Read")))
+        assertNull(Nags.quote(emptyList(), at(9)))
+        assertEquals(17, ((8..23).map { at(it) } + at(23, 30)).map { Nags.quote(List(40) { n -> "$n" }, it) }.toSet().size)
+    }
+
+    @Test fun aMultiplierGrowsToFiveAndStaysThere() {
+        fun combo(n: Int) = Day.combo("""{"combo":{"n":$n,"until":99}}""")
+        assertNull(combo(0))
+        assertEquals(2 to 99L, combo(1))
+        assertEquals(5 to 99L, combo(4))
+        assertEquals(5 to 99L, combo(5))
+        assertNull(Day.combo("{}"))
     }
 
     @Test fun theBubbleCountsDown() {

@@ -15,7 +15,6 @@ import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.IBinder
 import android.provider.Settings
@@ -27,10 +26,10 @@ import android.view.VelocityTracker
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.WindowManager
+import android.view.animation.AnticipateInterpolator
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.OvershootInterpolator
 import android.widget.FrameLayout
-import android.widget.TextView
 import java.time.LocalDateTime
 import kotlin.math.abs
 import kotlin.math.hypot
@@ -47,9 +46,12 @@ class BubbleService : Service() {
     private var face: View? = null
     private var marks: Marks? = null
     private var shown = false
-    private var cross: View? = null
-    private var crossFrame: View? = null
+    private var cross: CrossView? = null
+    private var leaving = false
     private val place = overlay(SIZE + 2 * ROOM).apply { gravity = Gravity.TOP or Gravity.START }
+
+    // Touchable, because Android makes a window that lets touches through 20% transparent. It only shows during a drag.
+    private val crossPlace = overlay(CROSS_WINDOW).apply { gravity = Gravity.TOP or Gravity.START }
 
     // Android sends this every minute while the screen is on, and right after it turns on
     private val minute = object : BroadcastReceiver() {
@@ -57,6 +59,7 @@ class BubbleService : Service() {
             draw(intent.action == Intent.ACTION_TIME_TICK)
             // What the PC did while the phone slept arrives now
             Link.hurry()
+            if (intent.action == Intent.ACTION_TIME_TICK) Nags.catchUp(context)
         }
     }
 
@@ -88,7 +91,8 @@ class BubbleService : Service() {
         unregisterReceiver(minute)
         bubble?.let { windows.removeView(it) }
         bubble = null
-        crossFrame?.let { windows.removeView(it) }
+        cross?.let { windows.removeView(it) }
+        cross = null
         super.onDestroy()
     }
 
@@ -102,6 +106,7 @@ class BubbleService : Service() {
     private fun draw(beat: Boolean) {
         val view = bubble ?: return
         val marks = marks ?: return
+        if (leaving) return
         // The app and the panel do not need the bubble on top of them
         val wanted = Store.screens == 0
         if (wanted != shown) {
@@ -188,6 +193,11 @@ class BubbleService : Service() {
         bubble = view
         ball = all
         face = inner
+        // Added first, so the bubble lies on top of it
+        cross = CrossView(this, getColor(R.color.ember), getColor(R.color.fire), getColor(R.color.bone)).also {
+            it.visibility = View.GONE
+            windows.addView(it, crossPlace)
+        }
         windows.addView(view, place)
         settle()
         draw(false)
@@ -288,6 +298,7 @@ class BubbleService : Service() {
         private var speed: VelocityTracker? = null
 
         override fun onTouch(view: View, e: MotionEvent): Boolean {
+            if (leaving) return true
             // Measured on the screen, because the view moves along with the finger
             if (e.actionMasked == MotionEvent.ACTION_DOWN) { speed?.recycle(); speed = VelocityTracker.obtain() }
             val onScreen = MotionEvent.obtain(e)
@@ -323,11 +334,11 @@ class BubbleService : Service() {
         /** Under the finger, or in the cross as long as the finger is near it. */
         private fun follow(view: View, x: Int, y: Int) {
             val near = onCross(x, y)
+            crossAt().let { (cx, cy) -> cross?.follow((x + dp(SIZE) / 2 - cx).toFloat(), (y + dp(SIZE) / 2 - cy).toFloat(), near) }
             if (near != held) {
                 held = near
                 if (near) view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                cross?.animate()?.scaleX(if (near) 1.15f else 0.9f)?.scaleY(if (near) 1.15f else 0.9f)?.setDuration(160)?.setInterpolator(OvershootInterpolator(2f))
-                scale(if (near) 0.8f else 1.06f, 160, OvershootInterpolator(2f)) {}
+                scale(if (near) 0.62f else 1.06f, 160, OvershootInterpolator(2f)) {}
             }
             when {
                 near -> crossAt().let { (cx, cy) -> glide.to(cx - dp(SIZE) / 2, cy - dp(SIZE) / 2) }
@@ -339,12 +350,17 @@ class BubbleService : Service() {
     }
 
     private fun drop(off: Boolean, speedX: Float, speedY: Float) {
-        hideCross()
         if (off) {
+            leaving = true
             Store.set(this, "bubble", false)
-            popOut { stopSelf() }
+            cross?.swallow()
+            scale(0f, 190, AnticipateInterpolator(1.5f)) {
+                bubble?.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                cross?.burst { stopSelf() } ?: stopSelf()
+            }
             return
         }
+        hideCross()
         // A throw lands where it was heading
         val screen = screen()
         prefs.edit()
@@ -356,37 +372,18 @@ class BubbleService : Service() {
     }
 
     private fun showCross() {
-        if (cross != null) return
-        val mark = TextView(this).apply {
-            text = "✕"
-            textSize = 22f
-            gravity = Gravity.CENTER
-            setTextColor(getColor(R.color.bone))
-            background = circle(getColor(R.color.ember), getColor(R.color.fire))
-            scaleX = 0.4f
-            scaleY = 0.4f
-            alpha = 0f
-        }
-        val frame = FrameLayout(this)
-        frame.addView(mark, FrameLayout.LayoutParams(dp(CROSS), dp(CROSS), Gravity.CENTER))
-        cross = mark
-        crossFrame = frame
-        windows.addView(frame, overlay(CROSS_WINDOW).apply {
-            flags = flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-            gravity = Gravity.TOP or Gravity.START
-            val (cx, cy) = crossAt()
-            x = cx - dp(CROSS_WINDOW) / 2
-            y = cy - dp(CROSS_WINDOW) / 2
-        })
-        mark.animate().alpha(1f).scaleX(0.9f).scaleY(0.9f).setDuration(180).setInterpolator(OvershootInterpolator(2f))
+        val view = cross ?: return
+        val (x, y) = crossAt()
+        crossPlace.x = x - dp(CROSS_WINDOW) / 2
+        crossPlace.y = y - dp(CROSS_WINDOW) / 2
+        windows.updateViewLayout(view, crossPlace)
+        view.visibility = View.VISIBLE
+        view.rise()
     }
 
     private fun hideCross() {
-        val mark = cross ?: return
-        val frame = crossFrame
-        cross = null
-        crossFrame = null
-        mark.animate().alpha(0f).scaleX(0.4f).scaleY(0.4f).setDuration(110).withEndAction { windows.removeView(frame) }
+        val view = cross ?: return
+        view.sink { view.visibility = View.GONE }
     }
 
     /** The middle of the cross. */
@@ -409,12 +406,6 @@ class BubbleService : Service() {
         if (Build.VERSION.SDK_INT >= 30) windows.maximumWindowMetrics.bounds
         else resources.displayMetrics.let { Rect(0, 0, it.widthPixels, it.heightPixels) }
 
-    private fun circle(fill: Int, line: Int) = GradientDrawable().apply {
-        shape = GradientDrawable.OVAL
-        setColor(fill)
-        setStroke(dp(1), line)
-    }
-
     private fun dp(value: Int) = (value * android.content.res.Resources.getSystem().displayMetrics.density).toInt()
 
     companion object {
@@ -422,7 +413,7 @@ class BubbleService : Service() {
         private const val SIZE = 56
         private const val ROOM = 14
         private const val CROSS = 72
-        private const val CROSS_WINDOW = 96
+        private const val CROSS_WINDOW = 200
         private const val EDGE = 8
         private var running: BubbleService? = null
 

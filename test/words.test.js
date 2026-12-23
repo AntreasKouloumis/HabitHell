@@ -13,6 +13,8 @@ test('edited quotes replace the ones of the app', () => {
   for (let i = 0; i < 20; i++) { assert.equal(drive(['Read'], mine), 'Go.'); assert.equal(win(mine), 'Yes.'); }
   assert.ok(Array.from({ length: 20 }, () => drive(['Hit the GYM'], mine)).includes('Lift.'));
   assert.equal(drive(['Read'], { drive: [], win: [] }), '');
+  assert.equal(globalThis.Words.lines(mine), mine.drive);
+  assert.equal(globalThis.Words.lines(undefined).length, DRIVE.length);
   assert.equal(win({ drive: [], win: [] }), '');
   // Reset quotes are stored without lists
   const line = drive(['Read'], { at: 5 });

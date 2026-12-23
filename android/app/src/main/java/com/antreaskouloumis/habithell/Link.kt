@@ -156,6 +156,7 @@ open class Bridge(private val app: Context) {
     @JavascriptInterface
     fun day(brief: String) {
         Store.setBrief(app, brief)
+        Nags.watchCombo(app)
         Handler(Looper.getMainLooper()).post { BubbleService.refresh() }
     }
 

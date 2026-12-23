@@ -21,6 +21,23 @@ class Day(val open: List<String>, val total: Int, val streak: Int, val lost: Boo
     }
 
     companion object {
+        /** The quotes that fit what is [open], the way words.js picks them. A brief from an older page has none. */
+        fun quotes(brief: String, open: List<String>): List<String> {
+            val list = JSONObject(brief).optJSONArray("quotes") ?: return emptyList()
+            return List(list.length()) { list.getJSONObject(it) }.filter { line ->
+                val about = line.optJSONArray("when")?.let { names(it) }
+                about == null || open.any { habit -> about.any { habit.contains(it, ignoreCase = true) } }
+            }.map { it.getString("text") }
+        }
+
+        /** What the next habit pays until the hour is over, and the end of that hour. Null when there is nothing to lose. */
+        fun combo(brief: String): Pair<Int, Long>? {
+            val combo = JSONObject(brief).optJSONObject("combo") ?: return null
+            val n = combo.getInt("n")
+            // It stays at 5x while the habits keep coming
+            return if (n >= 1) minOf(n + 1, 5) to combo.getLong("until") else null
+        }
+
         /** Reads the brief the page left behind, and works out what it means on [date]. */
         fun read(brief: String, date: LocalDate): Day {
             val json = JSONObject(brief)

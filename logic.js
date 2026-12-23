@@ -109,8 +109,8 @@
     return 1;
   }
 
-  // What the next tick pays: 2x within an hour of the last one, then 3x, up to 5x. After a 5x it starts again at 1x.
-  const nextCombo = (s, now) => (now < s.combo.until && s.combo.n < COMBO_MAX ? s.combo.n + 1 : 1);
+  // What the next tick pays: 2x within an hour of the last one, then 3x, up to 5x. It stays at 5x for as long as each tick comes within the hour.
+  const nextCombo = (s, now) => (now < s.combo.until ? Math.min(COMBO_MAX, s.combo.n + 1) : 1);
 
   // Whole numbers up to 9,999, so even a small score still moves the counter. Then 12.3K, 1.23M. Never rounded up.
   function short(n) {
@@ -121,10 +121,12 @@
   }
 
   // What the Android bubble and reminders need while the app is closed.
-  const brief = (s, now) => {
+  // `quotes` are the lines a reminder can use.
+  const brief = (s, now, quotes = []) => {
     const key = dayKey(now);
     return {
       day: key, open: open(s, key).map((t) => t.name), total: tasks(s, key).length, streak: streak(s, key), dread: dread(s, now),
+      combo: { n: s.combo.n, until: s.combo.until }, quotes,
       week: ALL_WEEK.map((d) => s.habits.filter((h) => h.week.includes(d)).flatMap((h) => leaves(h).map((t) => t.name))),
     };
   };
@@ -132,18 +134,17 @@
   // The two devices' clocks differ a little. A change always counts as later than the one it replaces.
   const after = (now, last) => Math.max(now, (last || 0) + 1);
 
-  // The first payout is kept for the day, so undoing and ticking again cannot fish for a better one.
+  // The first crit is kept for the day, so undoing and ticking again cannot fish for a better one.
+  // The multiplier counts every tick, also of a habit that was undone before.
   function tick(s, now, id, random) {
     const key = dayKey(now);
     const day = (s.days[key] = s.days[key] || { ticks: {}, at: {}, rolls: {}, cats: {}, gold: false });
     if (day.ticks[id]) return null;
     const task = tasks(s, key).find((t) => t.id === id);
     if (!task) return null;
-    if (!day.rolls[id]) {
-      s.combo = { n: nextCombo(s, now), until: now + COMBO_MS };
-      day.rolls[id] = { crit: rollMultiplier(random()), combo: s.combo.n };
-    }
-    const { crit, combo } = day.rolls[id];
+    s.combo = { n: nextCombo(s, now), until: now + COMBO_MS };
+    if (!day.rolls[id]) day.rolls[id] = { crit: rollMultiplier(random()), combo: s.combo.n };
+    const { crit } = day.rolls[id], combo = s.combo.n;
     const stars = task.worth * combo * crit;
     const hadCat = day.cats[task.cat.id];
     day.ticks[id] = { stars, crit };
@@ -157,6 +158,8 @@
     if (!ticksOf(s, key)[id]) return;
     const day = s.days[key];
     delete day.ticks[id];
+    // An undo ends the multiplier. `until` still moves on, because `merge` keeps the later one on both devices.
+    s.combo = { n: 0, until: after(now + COMBO_MS, s.combo.until) };
     day.at = day.at || {};
     day.at[id] = after(now, day.at[id]);
     settle(s, key, now);

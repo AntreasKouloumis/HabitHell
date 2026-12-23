@@ -4,7 +4,9 @@
 
 - On Windows the bubble is now a small tab that unfolds into the page, the same size as LaunchWick's folded tab. It shows the open habits, sits in any corner with its own padding or anywhere you drop it, and stays open until you fold it.
 - The bubble on Android is a glass ball now, with a larger flame behind a fisheye lens and the ring around its rim.
+- The Android app reminds you every hour from 8:00 to 23:00 and at 23:30, each time with another quote from your list. It also tells you when your multiplier has run out.
 - The bubble gives way under a press, springs to the side, can be thrown and snaps into the cross with a buzz. The panel slides up faster.
+- The cross that turns the bubble off starts small, grows and leans toward the bubble as it comes closer, and heats up when it holds it. Let go and it swallows the bubble and bursts into sparks. The thin line around it is gone.
 - The page runs much smoother on phones and opens almost at once after the first time, because the stone is cut in the background and kept.
 - The stone is thicker, with visible sides and chunks knocked out of its edges.
 - Bronze ornaments divide the habits.
@@ -18,11 +20,17 @@
 - The quill is gone from the tablets, so the habits use their full height.
 - The year is a pane of dark glass now, so only the tablets are stone.
 - Category names stand in light letters on Bordeaux bands that are wrapped around the tablets. The band of a finished category turns gray.
-- The side of the tablets is broken rock now, with facets that catch the light, and a rim light runs along their top.
+- The tablets are pale limestone, the left one cooler than the right one. Raw, broken rock runs along their lower and outer edges, and a few cracks run down from the top, around a smooth panel for the words. A rim light runs along the top and along the side next to the thermometer.
 - A day without a finished habit says 0% and its halo is dark. The fire in the vial keeps its low level.
 - The halo above the vial starts its fill with a clean piece of gold. The dark ring covered both ends of it.
 - The connection setting shows the other device by its name, with a button to unpair it, like in LaunchWick. On the PC it also has the same rows for a new phone and for the relay.
 - Ticks from the PC reach the phone again after it slept or changed networks. Both sides now notice a dead connection within seconds of the screen turning on or a change being made.
+- The field you type in stays in view in the settings when the keyboard of a phone opens.
+- Each quote on the Quotes page has a field for words like gym or train. It then shows only while a habit with one of these words is open.
+- All quotes are new: short, angry and insulting, with lines of their own for each kind of default habit.
+- The year says "9 days left" after the number of golden days, because the 9 counts the days left in the year.
+- The multiplier stays at 5x for as long as you finish another habit within the hour. Before, it started over after the 5x.
+- The multiplier bar shows again after you undo a habit and finish it once more. An undo resets the multiplier, and every finished habit starts a new hour.
 - Every tick and undo now reaches the other device. Before, only the first change after a message was sent, and later ones waited for a new connection.
 - The lowest habit of a tablet can be pressed again. The stone of the year lay over it.
 - When the bubble is on and notifications are not allowed, the Android app asks for them once, also from the bubble's panel, and again when you turn the bubble on. Then the notification says that the bubble is on.

@@ -36,7 +36,7 @@ test('a category without subtasks is one task and pays no bonus', () => {
   assert.equal(L.stars(s), 110);
 });
 
-test('the multiplier lasts an hour from the last tick and ends with the 5x', () => {
+test('the multiplier lasts an hour from the last tick, also at 5x', () => {
   const s = L.freshState(at(22));
   assert.equal(L.tick(s, at(22, 9), 'c0s0', plain).combo, 1);
   assert.equal(L.tick(s, at(22, 9, 59), 'c0s1', plain).combo, 2);
@@ -44,7 +44,8 @@ test('the multiplier lasts an hour from the last tick and ends with the 5x', () 
   assert.equal(L.nextCombo(s, at(22, 11, 58)), 1);
   for (const id of ['c0s3', 'c1s0']) L.tick(s, at(22, 11), id, plain);
   assert.equal(s.combo.n, 5);
-  assert.equal(L.nextCombo(s, at(22, 11, 1)), 1);
+  assert.equal(L.nextCombo(s, at(22, 11, 59)), 5);
+  assert.equal(L.nextCombo(s, at(22, 12)), 1);
 });
 
 test('undo takes stars and gold back, and ticking again pays the same', () => {
@@ -57,6 +58,23 @@ test('undo takes stars and gold back, and ticking again pays the same', () => {
   assert.equal(again.crit, 1);
   assert.equal(again.combo, 1);
   assert.equal(L.stars(s), before);
+});
+
+test('an undo resets the multiplier, and ticking the same habit again starts a new hour', () => {
+  const s = L.freshState(at(22));
+  L.tick(s, at(22, 9), 'c0s0', plain);
+  L.tick(s, at(22, 9, 1), 'c0s1', plain);
+  assert.equal(L.nextCombo(s, at(22, 9, 2)), 3);
+  const other = structuredClone(s);
+  L.untick(s, key(22), 'c0s1', at(22, 9, 2));
+  assert.equal(L.nextCombo(s, at(22, 9, 3)), 1);
+  // The other device still has the old multiplier, and the reset wins on both.
+  assert.equal(L.merge(s, other).combo.n, 0);
+  assert.equal(L.merge(other, s).combo.n, 0);
+  assert.equal(L.tick(s, at(22, 9, 4), 'c0s1', plain).combo, 1);
+  assert.equal(L.nextCombo(s, at(22, 10, 3)), 2);
+  assert.equal(L.tick(s, at(22, 10, 3), 'c0s2', plain).combo, 2);
+  assert.equal(L.nextCombo(s, at(22, 10, 4)), 3);
 });
 
 test('ticking twice or ticking something unknown does nothing', () => {
@@ -165,9 +183,9 @@ test('Roman numerals', () => {
   assert.deepEqual([1, 4, 9, 13, 14, 40, 99].map(L.roman), ['I', 'IV', 'IX', 'XIII', 'XIV', 'XL', 'XCIX']);
 });
 
-test('after a 5x the bonus starts again at 1x', () => {
+test('the bonus stays at 5x while the ticks keep coming', () => {
   const s = L.freshState(at(22)), ids = L.tasks(s, L.dayKey(at(22, 9))).map((t) => t.id);
-  assert.deepEqual(ids.slice(0, 8).map((id, i) => L.tick(s, at(22, 9, i), id, plain).combo), [1, 2, 3, 4, 5, 1, 2, 3]);
+  assert.deepEqual(ids.slice(0, 8).map((id, i) => L.tick(s, at(22, 9, i), id, plain).combo), [1, 2, 3, 4, 5, 5, 5, 5]);
 });
 
 test('big halo counts get short and are never rounded up', () => {
@@ -183,6 +201,8 @@ test('the brief for the phone lists what is open today and due each weekday', ()
   assert.equal(b.day, L.dayKey(at(22, 9)));
   assert.equal(b.open.includes('Morning make bed'), false);
   assert.equal(b.week.length, 7);
+  assert.deepEqual(b.combo, { n: 1, until: at(22, 9) + L.COMBO_MS });
+  assert.deepEqual(L.brief(s, at(22, 9), [{ text: 'Go.' }]).quotes, [{ text: 'Go.' }]);
   assert.equal(b.week[1].length - b.week[0].length, 2);
 });
 
