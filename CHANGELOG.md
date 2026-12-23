@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The bubble is a glass ball now, with the flame much larger behind a fisheye lens and the ring around its rim, on Android and on Windows.
+- The bubble gives way under a press, springs to the side and can be thrown. On Android it also snaps into the cross with a buzz, and the panel slides up faster.
+
 ## 0.1.0
 
 First playable prototype.

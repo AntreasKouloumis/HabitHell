@@ -24,7 +24,7 @@ Your habits and days are saved on your own device: in the browser, in the Window
 
 ## Windows app
 
-- A bubble at the edge of the screen shows the hours left, the number of open habits and a ring that fills with the day. Click it to open the page in a panel beside it. Drag it to move it.
+- A bubble at the edge of the screen shows the hours left, the number of open habits and a ring that fills with the day. Click it to open the page in a panel beside it. Drag or throw it to move it.
 - The panel closes when you click elsewhere. **Big window** in the menu opens the wide view.
 - **Start with Windows** is in the menu too. The icon beside the clock can quit the app.
 
@@ -74,8 +74,8 @@ Open `index.html` in a browser. There is nothing to install or build. Turn your 
 | `sync.js` | The encrypted link between the PC and the phone |
 | `qr.js` | Draws the code that the phone scans |
 | `sync.html` | The hidden page that keeps the link alive while the Android app is closed |
-| `windows/` | The Windows app around these files: `Program.cs`, `Panel.cs` and `Bubble.cs` |
-| `android/` | The Android app around these files: `MainActivity.kt`, `BubbleService.kt`, `Nags.kt`, `Link.kt` and `Day.kt` |
+| `windows/` | The Windows app around these files: `Program.cs`, `Panel.cs`, `Bubble.cs` and `Lens.cs` |
+| `android/` | The Android app around these files: `MainActivity.kt`, `BubbleService.kt`, `LensView.kt`, `Spring.kt`, `Nags.kt`, `Link.kt` and `Day.kt` |
 | `app.js` | The screen, the hold, the comedown, the golden day and the midnight screen |
 
 Run the tests with [Node.js](https://nodejs.org):

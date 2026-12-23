@@ -3,6 +3,7 @@ package com.antreaskouloumis.habithell
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.ActivityOptions
 import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
@@ -231,5 +232,8 @@ class PanelActivity : MainActivity() {
 
     companion object {
         fun intent(context: Context): Intent = Intent(context, PanelActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+        /** The quick slide up from the bubble. */
+        fun motion(context: Context): Bundle? = ActivityOptions.makeCustomAnimation(context, R.anim.panel_in, 0).toBundle()
     }
 }

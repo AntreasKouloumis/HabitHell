@@ -152,7 +152,7 @@ class Shell : ApplicationContext
         return menu;
     }
 
-    public void Open() => panel.Open(bubble.Visible ? bubble.Bounds : null);
+    public void Open() => panel.Open(bubble.Visible ? bubble.Spot : null);
 
     public void Toggle()
     {

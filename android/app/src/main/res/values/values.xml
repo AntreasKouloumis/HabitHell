@@ -15,7 +15,7 @@
     <string name="channel_bubble">Bubble</string>
     <color name="room">#080506</color>
     <color name="ember">#1B0F10</color>
-    <color name="track">#4A2A22</color>
+    <color name="track">#B04A2A22</color>
     <color name="bone">#F6EEE4</color>
     <color name="fire">#FF5A1F</color>
     <color name="gold">#FFC53D</color>
@@ -30,6 +30,12 @@
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:backgroundDimEnabled">true</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
-        <item name="android:windowAnimationStyle">@android:style/Animation.InputMethod</item>
+        <item name="android:windowAnimationStyle">@style/PanelMotion</item>
+    </style>
+    <style name="PanelMotion">
+        <item name="android:windowEnterAnimation">@anim/panel_in</item>
+        <item name="android:windowExitAnimation">@anim/panel_out</item>
+        <item name="android:activityCloseExitAnimation">@anim/panel_out</item>
+        <item name="android:taskCloseExitAnimation">@anim/panel_out</item>
     </style>
 </resources>
