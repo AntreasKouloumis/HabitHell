@@ -185,3 +185,12 @@ test('the brief for the phone lists what is open today and due each weekday', ()
   assert.equal(b.week.length, 7);
   assert.equal(b.week[1].length - b.week[0].length, 2);
 });
+
+test('an untouched day is at 0%, with a little fire left in the vial', () => {
+  const s = L.freshState(at(22)), all = L.tasks(s, key(22));
+  assert.equal(L.progress(s, key(22)), 0);
+  assert.ok(L.level(0) > 0 && L.level(0) < 0.1);
+  assert.equal(L.level(1), 1);
+  L.tick(s, at(22), all[0].id, plain);
+  assert.equal(L.progress(s, key(22)), 1 / all.length);
+});

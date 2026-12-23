@@ -13,8 +13,14 @@
 - A gear opens the settings. On Windows it sits in the top bar of the unfolded window.
 - Flames burn along the foot of the page, below the year, and grow with the day.
 - The squares of the year are bigger, about half as big again on a phone, and the month names are gone.
-- Settings and the habit editor are solid windows with a title bar, cards and a footer, like in LaunchWick. The settings have pages, use the text of the system, and count once you press Save. On Windows they open as windows of their own, on a phone they fill the screen.
-- The editor is much shorter: the weekdays and the buttons sit on the category's own line. The quill that opens it is smaller.
+- The settings are a solid window with a title bar, cards and a footer, like in LaunchWick. The settings have pages, use the text of the system, and count once you press Save. On Windows they open as a window of their own, on a phone they fill the screen.
+- Habits have a page of their own in the settings, before Quotes. The list is much shorter: the weekdays and the buttons sit on the category's own line.
+- The quill is gone from the tablets, so the habits use their full height.
+- The year is a pane of dark glass now, so only the tablets are stone.
+- Category names stand in light letters on Bordeaux bands that are wrapped around the tablets. The band of a finished category turns gray.
+- The side of the tablets is broken rock now, with facets that catch the light, and a rim light runs along their top.
+- A day without a finished habit says 0% and its halo is dark. The fire in the vial keeps its low level.
+- The halo above the vial starts its fill with a clean piece of gold. The dark ring covered both ends of it.
 - Ticks from the PC reach the phone again after it slept or changed networks. Both sides now notice a dead connection within seconds of the screen turning on or a change being made.
 - Every tick and undo now reaches the other device. Before, only the first change after a message was sent, and later ones waited for a new connection.
 - The lowest habit of a tablet can be pressed again. The stone of the year lay over it.

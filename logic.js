@@ -97,8 +97,10 @@
   function progress(s, key) {
     const total = tasks(s, key).length;
     if (!total) return 1;
-    return HEAD_START + (1 - HEAD_START) * ((total - open(s, key).length) / total);
+    return (total - open(s, key).length) / total;
   }
+  // How high the fire stands in the vial. It never goes out, so an empty day still shows a little.
+  const level = (p) => HEAD_START + (1 - HEAD_START) * p;
 
   function rollMultiplier(r) {
     if (r < 0.01) return 20;
@@ -301,7 +303,7 @@
 
   root.Logic = {
     after, HEAD_START, CATEGORY_BONUS, GOLD_BONUS, COMBO_MS, ALL_WEEK, dayKey, keyDate, addDays, daysBetween, freshState, upgrade,
-    roman, short, brief, split, due, leaves, worth, tasks, open, ticksOf, catDone, progress, rollMultiplier, nextCombo, tick, untick, settle, merge, missing, same, stars, isGold,
+    roman, short, brief, split, due, leaves, worth, tasks, open, ticksOf, catDone, progress, level, rollMultiplier, nextCombo, tick, untick, settle, merge, missing, same, stars, isGold,
     isRest, heat, streak, rollover, msLeft, dread, missesInWeek,
   };
 })(globalThis);

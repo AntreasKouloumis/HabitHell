@@ -2,7 +2,6 @@
 // Every task is always on them. Open ones rise to the top, finished ones sink and turn to gold.
 (function (root) {
   const $ = (id) => document.getElementById(id);
-  const QUILL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="vane" d="M7.2 16.2C6.6 10.6 11.6 4 22 1.2c.2 5-2 9.4-5.4 11.6l-2-.2.7 1.7c-2.300 1.600-5.200 2.400-8.100 1.900z"/><path d="M2.300 22 17 6.200M9.500 22.300h12"/></svg>';
   // The ornament between two habits, bronze with a lit lower edge. shatter.js draws the same picture on the shards.
   const HALF = '<path d="M2 10 98 8.900v2.200z"/><path class="o" d="M96 10c6 0 7-5 12-5 4 0 4.500 4 1.500 4.600M96 10c6 0 7 5 12 5 4 0 4.500-4 1.500-4.600"/>';
   const FORM = `<g>${HALF}</g><g transform="matrix(-1 0 0 1 240 0)">${HALF}</g><path class="o" d="M120 1.500 128.500 10 120 18.500 111.500 10z"/><path d="M120 5.500 124.500 10 120 14.500 115.500 10z"/>`;
@@ -11,12 +10,10 @@
   document.documentElement.style.setProperty('--rule', `url("${rule.src}")`);
   const sides = ['left', 'right'].map((id, n) => {
     const el = $(id), slab = document.createElement('div'), stone = document.createElement('canvas'), light = document.createElement('div'), lamp = document.createElement('i'), list = document.createElement('div');
-    const pen = document.createElement('button'), empty = document.createElement('p');
-    slab.className = 'slab uncut'; stone.className = 'stone'; light.className = 'light'; list.className = 'list'; pen.className = 'pen'; empty.className = 'empty';
+    const empty = document.createElement('p');
+    slab.className = 'slab uncut'; stone.className = 'stone'; light.className = 'light'; list.className = 'list'; empty.className = 'empty';
     empty.textContent = 'Nothing is carved here for today.';
-    pen.type = 'button'; pen.innerHTML = QUILL; pen.title = 'Edit habits'; pen.setAttribute('aria-label', 'Edit habits');
-    pen.onclick = () => root.Tablets.onedit();
-    light.append(lamp); slab.append(stone, light, list, empty, pen); el.append(slab);
+    light.append(lamp); slab.append(stone, light, list, empty); el.append(slab);
     return { n, slab, stone, lamp, wide: 0, high: 0, list, empty, cut: '', debris: null, items: [], cats: [], plan: [], sum: 0 };
   });
   let carving = 0, settled = false, kick = 0, snap = true, live = null;
@@ -43,6 +40,11 @@
       s.slab.style.height = (top + tall + foot).toFixed(1) + 'px';
       s.slab.style.setProperty('--unit', unit.toFixed(1) + 'px');
     }
+    // A name that is too long for its ribbon gets smaller letters.
+    const names = sides.flatMap((s) => s.plan.filter(([i]) => i.el.matches('.head')).map(([i]) => i.el.firstChild));
+    for (const e of names) e.style.fontSize = '';
+    const fits = names.map((e) => e.clientWidth / e.scrollWidth);
+    names.forEach((e, n) => { if (fits[n] < 1) e.style.fontSize = Math.max(.55, fits[n] * .97).toFixed(2) + 'em'; });
     settled = false;
     clearTimeout(carving);
     carving = setTimeout(carve, sides[0].cut ? 140 : 0);
@@ -58,7 +60,7 @@
   }
 
   root.Tablets = {
-    onedit() {}, rule,
+    rule,
     // `parts` holds the categories of the left and the right tablet.
     build(parts, make) {
       for (const s of sides) { s.items = []; s.cats = []; s.list.replaceChildren(); }

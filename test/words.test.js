@@ -15,7 +15,8 @@ test('edited quotes replace the ones of the app', () => {
   assert.equal(drive(['Read'], { drive: [], win: [] }), '');
   assert.equal(win({ drive: [], win: [] }), '');
   // Reset quotes are stored without lists
-  assert.ok(DRIVE.some((l) => l.text === drive(['Read'], { at: 5 })));
+  const line = drive(['Read'], { at: 5 });
+  assert.ok(DRIVE.some((l) => l.text === line));
   assert.equal(fresh().drive.length, DRIVE.length);
 });
 

@@ -38,10 +38,12 @@
   });
   function halo(x, y, r, tilt, spin, roll, { alpha = 1, thick = r * .2, part = 1, steps = 24 } = {}) {
     const ct = Math.cos(tilt), st = Math.sin(tilt), cs = Math.cos(spin), ss = Math.sin(spin), cr = Math.cos(roll), sr = Math.sin(roll);
-    const pts = [];
-    for (let i = 0; i <= steps; i++) {
+    const pts = [], halves = Array.from({ length: steps + 1 }, (_, i) => i / steps * 2 - 1);
+    // The lit piece ends exactly where the fill ends, however short it is.
+    if (part > 0 && part < 1) { halves.push(-part, part); halves.sort((p, q) => p - q); }
+    for (const half of halves) {
       // Starts at the front and closes at the back, so a partly lit ring fills toward the far side.
-      const half = i / steps * 2 - 1, a = Math.PI / 2 + half * Math.PI, cx = Math.cos(a), cy = Math.sin(a);
+      const a = Math.PI / 2 + half * Math.PI, cx = Math.cos(a), cy = Math.sin(a);
       const y1 = cy * ct, z1 = cy * st, x2 = cx * cs + z1 * ss, z2 = z1 * cs - cx * ss;
       pts.push({ x: x + (x2 * cr - y1 * sr) * r, y: y + (x2 * sr + y1 * cr) * r, z: z2, ny: x2 * sr + y1 * cr, nx: x2 * cr - y1 * sr, on: Math.abs(half) <= part });
     }
@@ -54,7 +56,9 @@
       for (const [w, a] of [[5.2, .06], [3.2, .11], [1.9, .22]]) { g.globalAlpha = a * alpha; g.strokeStyle = '#ffa630'; g.lineWidth = thick * w; g.stroke(); }
     }
     g.globalCompositeOperation = 'source-over';
-    const segs = pts.slice(1).map((b, i) => [pts[i], b]).sort((p, q) => p[0].z + p[1].z - q[0].z - q[1].z);
+    // Far half first. In each half the gold comes last, so the dark ring's round ends never cover the ends of the fill.
+    const layer = ([a, b]) => (a.z + b.z > 0 ? 2 : 0) + (a.on && b.on ? 1 : 0);
+    const segs = pts.slice(1).map((b, i) => [pts[i], b]).sort((p, q) => layer(p) - layer(q) || p[0].z + p[1].z - q[0].z - q[1].z);
     for (const [a, b] of segs) {
       const z = (a.z + b.z) / 2, on = a.on && b.on, up = -(a.ny + b.ny) / 2, w = thick * (1 + z * .28);
       const k = Math.max(0, Math.min(1, .52 + up * .3 + z * .2));
@@ -211,7 +215,7 @@
     // A full-screen scene covers the app, so its own halos stay behind it.
     const covered = app.inert;
     if (!covered) halo(top.x, top.y - top.r * .55 + bob - crownKick * 12, top.r * (1.02 + crownKick * .25), 1.27 + root.Gaze.look.y * .16, root.Gaze.look.x * .5, Math.sin(t / 1300) * .03,
-      { thick: Math.max(6, top.r * .125), part: litTo >= 1 ? 1 : lit * .98, steps: 44 });
+      { thick: Math.max(6, top.r * .125), part: litTo >= 1 ? 1 : lit < .004 ? 0 : lit * .98, steps: 44 });
 
     const landed = [], now = parts;
     parts = [];

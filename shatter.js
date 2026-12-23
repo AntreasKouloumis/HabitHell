@@ -76,9 +76,20 @@
       const b = at(row.getBoundingClientRect()), css = getComputedStyle(row, '::after'), l = parseFloat(css.left), high = parseFloat(css.height), wide = Math.min(b.w - l - parseFloat(css.right), high * 240 / 21), tall = wide * 21 / 240;
       if (Tablets.rule.complete) g.drawImage(Tablets.rule, b.x + l + (b.w - l - parseFloat(css.right) - wide) / 2, b.y + b.h - high + (high - tall) / 2, wide, tall);
     }
+    // The same band as .head::before and .head::after in style.css
+    for (const e of flat.querySelectorAll('.head')) {
+      const b = at(e.getBoundingClientRect()), over = -parseFloat(getComputedStyle(e, '::before').left), x = b.x - over, w = b.w + over * 2, gap = parseFloat(getComputedStyle(e).getPropertyValue('--gap')) / 100, y = b.y + b.h * gap, high = b.h * (1 - gap * 2);
+      const fill = (x1, y1, stops) => { const c = g.createLinearGradient(x, y, x1, y1); stops.forEach(([p, colour]) => c.addColorStop(p, colour)); g.fillStyle = c; };
+      g.filter = e.classList.contains('cleared') ? 'grayscale(1) brightness(1.25)' : 'none';
+      const right = el.parentNode.id === 'right', edge = right ? x + w : x, back = right ? 17 : -17;
+      g.fillStyle = '#300610'; g.beginPath(); [[edge, y], [edge + back, y + 13.6], [edge + back, y + high + 13.6], [edge, y + high]].forEach(([px, py]) => g.lineTo(px, py)); g.fill();
+      fill(x, y + high, [[0, '#a3314a'], [.07, '#861a2c'], [.6, '#641020'], [.94, '#430713'], [1, '#2a040b']]); g.fillRect(x, y, w, high);
+      fill(x + w, y, [[0, 'rgb(20 0 5 / .75)'], [.07, 'rgb(20 0 5 / 0)'], [.93, 'rgb(20 0 5 / 0)'], [1, 'rgb(20 0 5 / .75)']]); g.fillRect(x, y, w, high);
+      g.filter = 'none';
+    }
     const ring = (name, b, size) => g.drawImage(Fx.rings[name], b.x + b.w / 2 - size / 2, b.y + b.h / 2 - size / 2, size, size);
     for (const e of flat.querySelectorAll('.row small')) { const b = at(e.getBoundingClientRect()); ring(e.closest('.done') ? 'halo-on' : 'halo-off', b, b.w * 1.8); }
-    for (const e of flat.querySelectorAll('.head small i')) { const b = at(e.getBoundingClientRect()); ring(e.classList.contains('on') ? 'pip-on' : 'pip-off', b, b.w * 1.35); }
+    for (const e of flat.querySelectorAll('.head small i')) { const b = at(e.getBoundingClientRect()), on = e.classList.contains('on'); g.filter = on ? 'none' : 'brightness(2.6)'; ring(on ? 'pip-on' : 'pip-off', b, b.w * 1.35); g.filter = 'none'; }
     const ink = '#120502', range = document.createRange(), walk = document.createTreeWalker(flat, NodeFilter.SHOW_TEXT);
     for (let node; (node = walk.nextNode());) {
       const css = getComputedStyle(node.parentNode);
@@ -87,14 +98,12 @@
       for (const word of node.data.matchAll(/\S+/g)) {
         range.setStart(node, word.index); range.setEnd(node, word.index + word[0].length);
         const b = at(range.getBoundingClientRect()), m = g.measureText(word[0]), y = b.y + (b.h + m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2;
-        g.fillStyle = 'rgb(255 236 205 / .55)'; g.fillText(word[0], b.x, y + 1.3);
-        g.fillStyle = ink; g.fillText(word[0], b.x, y);
+        const title = node.parentNode.closest('.head');
+        g.fillStyle = title ? 'rgb(20 0 4 / .8)' : 'rgb(255 236 205 / .55)'; g.fillText(word[0], b.x, y + 1.3);
+        g.fillStyle = title ? css.color : ink; g.fillText(word[0], b.x, y);
         if (node.parentNode.closest('.done u')) { g.fillStyle = '#3d0f02'; g.fillRect(b.x - 3, b.y + b.h * .55, b.w + 6, 2.5); }
       }
     }
-    const pen = flat.querySelector('.pen svg'), p = at(pen.getBoundingClientRect()), f = p.h / 24;
-    g.save(); g.translate(p.x + (p.w - 24 * f) / 2, p.y); g.scale(f, f); g.strokeStyle = ink; g.lineWidth = 1.7; g.lineCap = g.lineJoin = 'round';
-    pen.querySelectorAll('path').forEach((e) => g.stroke(new Path2D(e.getAttribute('d')))); g.restore();
     flat.remove();
     return out;
   }

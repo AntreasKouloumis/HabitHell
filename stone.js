@@ -1,9 +1,10 @@
 // Solid stone, made in code: a height map of sandstone with grain, pits and a worn rim with chunks knocked out of it, lit from the top left.
+// Its side is rock too: broken facets that catch the light at the front edge and fade into the dark behind.
 // Cutting takes a moment, so it happens on another thread, and every finished slab is kept for the next start.
 (function (root) {
   // Runs in the worker as well, so it uses nothing from outside itself.
   function quarry() {
-    const N = 256, PAD = 22, lattice = new Float32Array(N * N);
+    const N = 256, PAD = 22, RIM = [255, 238, 204], FIRE = [255, 84, 26], lattice = new Float32Array(N * N);
     let seed = 7;
     for (let i = 0; i < lattice.length; i++) { seed = (seed * 16807) % 2147483647; lattice[i] = seed / 2147483647; }
     function noise(x, y) {
@@ -17,7 +18,7 @@
     function fbm(x, y, n) { let v = 0, a = .5; for (let i = 0; i < n; i++) { v += a * noise(x, y); x = x * 2.03 + 11.7; y = y * 2.03 + 5.3; a *= .5; } return v; }
     const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
     // The face of a slab as pixels. `rim` scales the worn edge, so small plates keep a calm middle.
-    return function face(w, h, k, { shift = 0, radius = 12, rim = 1, tone }) {
+    return function face(w, h, k, { shift = 0, radius = 12, rim = 1, tone, dir = 1, depth = 19 }) {
       const W = Math.round((w + PAD * 2) * k), H = Math.round((h + PAD * 2) * k), a = w / 2;
       const hgt = new Float32Array(W * H), edge = new Float32Array(W * H), crack = new Float32Array(W * H), px = new Uint8ClampedArray(W * H * 4);
       // Chunks knocked out of the rim: `bite` is how deep a point lies inside one, `gone` is where the outline itself is broken.
@@ -58,17 +59,45 @@
         const light = Math.max(0, (sx * .46 + sy * .62 + .64) * n), y = j / k, x = i / k;
         const speck = lattice[(j * 181 + i * 67) & 65535], stain = smooth(.36, .70, fbm((x + shift) * .017 + 60, y * .02, 4));
         const v = (.20 + 1.04 * light) * (.95 + speck * .10) * (1 - crack[at] * .30) * (1.06 - .20 * y / h) * (1 + .12 * Math.min(1, bite[at] * .5)), p = at * 4;
-        for (let c = 0; c < 3; c++) px[p + c] = (tone.face[c] - tone.stain[c] * stain) * v;
+        // A rim light from above: a thin bright line where the outline faces up, and a soft fall-off below it.
+        const m = Math.round(2 * k), rise = j > m && j < H - m && e < 16 ? (Math.max(-3, edge[at + m * W]) - Math.max(-3, edge[at - m * W])) / 4 : 0;
+        const up = smooth(.25, .8, rise) * (1 - smooth(h * .12, h * .2, y - PAD)), glow = up * ((1 - smooth(.6, 3, e)) * .85 + (1 - smooth(1, 15, e)) * .3 * light);
+        for (let c = 0; c < 3; c++) { const base = (tone.face[c] - tone.stain[c] * stain) * v; px[p + c] = base + (RIM[c] - base) * Math.min(1, glow); }
         px[p + 3] = Math.min(1, e + .5) * 255;
+      }
+      // The side. Every point behind the outline looks for the place on it that it was pushed back from.
+      // Its relief is broad broken facets with a little grain, lit like the face but from further away.
+      const rough = (x, y) => Math.abs(noise(x * .075, y * .06) - .5) * 15 + Math.abs(noise(x * .19 + 30, y * .15) - .5) * 5 + noise(x * .6, y * .6) * .9;
+      const solid = (i, j) => (i < 0 || j < 0 || i >= W || j >= H ? -9 : edge[j * W + i]);
+      for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+        const p = (j * W + i) * 4, cover = px[p + 3] / 255;
+        if (cover === 1) continue;
+        let n = 0, on = -9;
+        for (; n <= depth; n += .5) { on = solid(Math.round(i - dir * n * k), Math.round(j - n * .8 * k)); if (on > -.5) break; }
+        if (on <= -.5) continue;
+        // The next steps are further inside, so only the very end of the wall is soft.
+        for (let q = n + .5; q <= Math.min(depth, n + 2); q += .5) on = Math.max(on, solid(Math.round(i - dir * q * k), Math.round(j - q * .8 * k)));
+        const x = i / k - PAD, y = j / k - PAD, tx = x + shift + 300, ty = y + shift * .7;
+        // The outer wall or the underside, whichever outline is nearer
+        const below = smooth(-5, 5, (dir > 0 ? w - x + n : x + n) - (h - y + n * .8)), away = n / depth;
+        const sx = rough(tx + .8, ty) - rough(tx - .8, ty), sy = rough(tx, ty + .8) - rough(tx, ty - .8), relief = Math.max(-.55, Math.min(.7, sx * .22 * -dir + sy * .3));
+        const lip = (1 - smooth(0, 2.4, n)) * .13, dim = (.36 - .15 * below) * (1 - .62 * away ** 1.4) * (1 - .25 * smooth(1.5, 4, n) * (1 - smooth(4, 8, n)));
+        const v = (dim * (1 + relief) + lip) * (.95 + lattice[(j * 181 + i * 67) & 65535] * .1);
+        // The flames below throw a little red on the underside.
+        const fire = below * .08 * (1 + relief) * smooth(h * .7, h, y), ragged = depth * (.86 + .14 * noise(tx * .12, ty * .12));
+        const wall = Math.min(1, on + .5) * Math.max(0, Math.min(1, ragged - n + .5)), alpha = cover + wall * (1 - cover);
+        if (!alpha) continue;
+        for (let c = 0; c < 3; c++) px[p + c] = (px[p + c] * cover + (tone.face[c] * [1, .89, .79][c] * v + FIRE[c] * fire) * wall * (1 - cover)) / alpha;
+        px[p + 3] = alpha * 255;
       }
       return { W, H, px };
     };
   }
 
-  const PAD = 22, VERSION = 'real3';
-  // The colour of the stone, how much its stains take away, and its side, far and near
-  const SAND = { face: [222, 178, 136], stain: [34, 42, 44], side: 'rgb(48 23 12 / .93)', near: 'rgb(112 62 34 / .72)' };
-  const GREY = { face: [170, 168, 168], stain: [38, 37, 36], side: 'rgb(30 29 32 / .93)', near: 'rgb(82 80 84 / .72)' };
+  const PAD = 22, VERSION = 'real6';
+  // The colour of the stone, and how much its stains take away
+  const SAND = { face: [222, 178, 136], stain: [34, 42, 44] };
+  const GREY = { face: [170, 168, 168], stain: [38, 37, 36] };
 
   // The worker finds a slab it cut before, or cuts it now and keeps it.
   function work() {
@@ -108,27 +137,16 @@
     return new Promise((done) => { waiting.set(++last, { args, done }); worker.postMessage({ id: last, key: VERSION + JSON.stringify(args), args }); });
   }
 
-  // `dir` is the side the thickness shows on: -1 left, 1 right.
+  // `dir` is the side the thickness shows on: -1 left, 1 right. `depth` is how far it goes back, at most PAD.
   // `shadow` is a part of the picture, because a CSS filter would be worked out again in every frame.
-  async function carve(canvas, w, h, { dir = 1, depth = 15, tone = SAND, shadow = 0, ...rest } = {}) {
+  async function carve(canvas, w, h, { tone = SAND, shadow = 0, ...rest } = {}) {
     const k = Math.min(1.5, devicePixelRatio || 1), job = (canvas.job = {});
     const { W, H, px } = await face([w, h, k, { ...rest, tone }]);
     if (canvas.job !== job) return;
     const make = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; };
-    const front = make(), dark = make(), near = make(), slab = shadow ? make() : canvas;
-    front.getContext('2d').putImageData(new ImageData(px, W, H), 0, 0);
-    // The side of the slab is the same outline further back, dark at the far edge and lighter where it meets the face.
-    for (const [c, colour] of [[dark, tone.side], [near, tone.near]]) {
-      const s = c.getContext('2d');
-      s.drawImage(front, 0, 0); s.globalCompositeOperation = 'source-atop'; s.fillStyle = colour; s.fillRect(0, 0, W, H);
-    }
+    const slab = shadow ? make() : canvas;
     slab.width = W; slab.height = H;
-    const out = slab.getContext('2d');
-    for (let n = depth; n > 0; n -= .5) {
-      out.drawImage(dark, dir * n * k, n * .8 * k);
-      out.globalAlpha = (1 - n / depth) ** 1.5; out.drawImage(near, dir * n * k, n * .8 * k); out.globalAlpha = 1;
-    }
-    out.drawImage(front, 0, 0);
+    slab.getContext('2d').putImageData(new ImageData(px, W, H), 0, 0);
     if (!shadow) return;
     const more = Math.round(shadow * k);
     canvas.width = W + more * 2; canvas.height = H + more * 2;

@@ -78,6 +78,7 @@
   <div class="body">
     <nav role="tablist" aria-label="Settings">
       <button type="button" role="tab" aria-controls="pageGeneral"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.13 10.03L21.86 10.31L21.86 13.69L19.13 13.97L18.44 15.65L20.17 17.77L17.77 20.17L15.65 18.44L13.97 19.13L13.69 21.86L10.31 21.86L10.03 19.13L8.35 18.44L6.23 20.17L3.83 17.77L5.56 15.65L4.87 13.97L2.14 13.69L2.14 10.31L4.87 10.03L5.56 8.35L3.83 6.23L6.23 3.83L8.35 5.56L10.03 4.87L10.31 2.14L13.69 2.14L13.97 4.87L15.65 5.56L17.77 3.83L20.17 6.23L18.44 8.35Z"/><circle cx="12" cy="12" r="3.2"/></svg>General</button>
+      <button type="button" role="tab" aria-controls="pageHabits"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 6l1.7 1.7L8.500 4.300M3.500 12.500l1.700 1.700 3.300-3.400M3.500 19l1.700 1.700 3.300-3.400M12 6h8.500M12 12.500h8.500M12 19h8.500"/></svg>Habits</button>
       <button type="button" role="tab" aria-controls="pageQuotes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-8l-4.5 4v-4H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1zM7.5 9h9M7.5 12.5h6"/></svg>Quotes</button>
       <button type="button" role="tab" aria-controls="pageLink" id="linkTab" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="2"/><path d="M10.5 18.5h3"/></svg><span></span></button>
       <button type="button" role="tab" aria-controls="pageLab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6.5L4.5 19a1.4 1.4 0 0 0 1.2 2h12.6a1.4 1.4 0 0 0 1.2-2L14 9.5V3M7.5 15h9"/></svg>Test lab</button>
@@ -89,13 +90,19 @@
           <label id="bubbleRow" hidden><span></span> <input id="bubble" type="checkbox"></label>
           <label id="nagsRow" hidden>Reminders <input id="nags" type="checkbox"></label>
           <label id="startupRow" hidden>Start with Windows <input id="startup" type="checkbox"></label>
-          <p>Habits <button id="toEditor" type="button">Edit</button></p>
         </div>
         <div class="card" id="place" hidden>
           <label>Position <select id="corner"><option value="BottomLeft">Bottom left corner</option><option value="BottomRight">Bottom right corner</option><option value="TopLeft">Top left corner</option><option value="TopRight">Top right corner</option><option value="Free">Free</option></select></label>
           <label>Padding X <input id="padX" type="number" min="0" max="9999"></label>
           <label>Padding Y <input id="padY" type="number" min="0" max="9999"></label>
           <label>Big window <input id="big" type="checkbox"></label>
+        </div>
+      </section>
+      <section id="pageHabits" role="tabpanel" aria-label="Habits">
+        <div id="habits">
+          <p class="help">Gold is the halos a habit pays. Drag the dots to reorder.</p>
+          <ul id="editRows"></ul>
+          <button id="add" type="button">Add a category</button>
         </div>
       </section>
       <section id="pageQuotes" role="tabpanel" aria-label="Quotes">
@@ -116,16 +123,6 @@
     </div>
   </div>
   <footer><form method="dialog"><button class="main">Save</button><button class="cancel" type="button">Cancel</button></form></footer>
-</dialog>
-
-<dialog id="editor" tabindex="-1" autofocus aria-labelledby="editTitle">
-  <header><img src="icon.png" alt=""><h2 id="editTitle">Your habits</h2><button class="shut" type="button" aria-label="Close"></button></header>
-  <div class="body">
-    <p class="help">Gold is the halos a habit pays. Drag the dots to reorder.</p>
-    <ul id="editRows"></ul>
-    <button id="add" type="button">Add a category</button>
-  </div>
-  <footer><form method="dialog"><button class="main" value="ok">Save</button><button class="cancel" type="button">Cancel</button></form></footer>
 </dialog>
 
 <dialog id="pair" tabindex="-1" autofocus aria-labelledby="pairTitle">

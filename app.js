@@ -181,7 +181,7 @@
   $('days').onclick = (e) => { if (e.target.dataset.day) drawDay(e.target.dataset.day); };
   function drawBar() {
     const key = today(), p = L.progress(state, key), left = L.open(state, key).length;
-    shown.target = p;
+    shown.target = L.level(p);
     $('percent').textContent = Math.round(p * 100) + '%';
     Fx.crown(p);
     $('tube').setAttribute('aria-valuenow', Math.round(p * 100));
@@ -551,12 +551,11 @@
   let lifted = null;
   // The list holds the pointer, because the rows are drawn anew while they move.
   function lift(e, item, isCat) {
-    const list = $('editRows'), box = $('editor').querySelector('.body');
+    const list = $('editRows'), box = $('habits');
     lifted = { item, y: e.clientY };
     list.setPointerCapture(e.pointerId);
     if (isCat) {
       // Categories fold to one line each, with the held one still under the pointer.
-      box.style.height = box.offsetHeight + 'px';
       list.classList.add('folded');
       box.scrollTop += middle(gripOf(item)) - e.clientY;
       list.style.paddingTop = Math.max(0, e.clientY - middle(gripOf(item))) + 'px';
@@ -579,7 +578,7 @@
     const list = $('editRows'), { item } = lifted;
     lifted = null;
     list.onpointermove = list.onpointerup = list.onpointercancel = null;
-    list.classList.remove('folded'); list.style.paddingTop = $('editor').querySelector('.body').style.height = '';
+    list.classList.remove('folded'); list.style.paddingTop = '';
     drawEditor();
     const el = gripOf(item);
     el.focus({ preventScroll: true }); el.scrollIntoView({ block: 'nearest' });
@@ -609,9 +608,8 @@
     }));
     if (lifted) { const el = gripOf(lifted.item); el.classList.add('held'); el.nextSibling.classList.add('held'); }
   }
-  Tablets.onedit = () => { draft = structuredClone(state.habits); drawEditor(); openPane($('editor')); $('editor').querySelector('.body').scrollTop = 0; };
 
-  // ---- Panes: settings, the editor and the pairing code ----
+  // ---- Panes: settings and the pairing code ----
   const VERSION = '0.1.0', AK = 'M58.75,162.82l-15,4.02s15-4.02,15.01-107.55l7.54,12.85c14.7,25.06,32.58,79.93-7.54,90.68Z M83.62,101.66s14.18,24.28,5.13,42.76l24.87-50.8-14.21-24.21-15.79,32.25Z M141.25,37.18c-52.5,14.07-35.18,43.04-27.63,56.44,27.63-56.44,42.63-60.46,42.63-60.46l-15,4.02Z M141.25 140.71 88.75 51.25 58.75 59.29 111.25 148.75 141.25 140.71Z';
   for (const d of document.querySelectorAll('dialog')) {
     for (const b of d.querySelectorAll('.shut, .cancel')) b.onclick = () => d.close();
@@ -619,7 +617,7 @@
   }
   // The Windows app shows a pane as a real window. The element moves there and back, so everything tied to it keeps working.
   function openPane(d) {
-    const open = ['settings', 'editor', 'pair'].map($).find((x) => x.open);
+    const open = ['settings', 'pair'].map($).find((x) => x.open);
     if (open) open.close();
     const win = onPc ? window.open('', '_blank') : null;
     if (!win) { d.showModal(); return; }
@@ -633,7 +631,7 @@
       if (!d.open || !win.document.querySelector('link').sheet) return;
       const body = d.querySelector('.body'), at = body.scrollTop;
       d.style.height = 'auto'; const tall = d.offsetHeight; d.style.height = ''; body.scrollTop = at;
-      phone.fitPane({ settings: 680, editor: 548, pair: 328 }[d.id], tall);
+      phone.fitPane({ settings: 680, pair: 328 }[d.id], tall);
     };
     win.document.querySelector('link').onload = fit;
     win.addEventListener('resize', fit);
@@ -668,7 +666,7 @@
     place: JSON.stringify({ corner: $('corner').value, x: Math.round($('padX').value) || 0, y: Math.round($('padY').value) || 0 }),
   });
   const freePlace = () => { $('padX').disabled = $('padY').disabled = $('corner').value === 'Free'; };
-  let was = null, quotes = null, quotesWere = '';
+  let was = null, quotes = null, quotesWere = '', habitsWere = null;
   // The quotes at the top of the page, each in a field that grows with its text.
   function drawQuotes() {
     for (const [id, list] of [['quoteDrive', quotes.drive], ['quoteWin', quotes.win]]) {
@@ -710,13 +708,14 @@
     } else if (phone) $('nags').checked = phone.nags();
     quotes = { ...Words.fresh(), ...structuredClone(state.quotes) };
     drawQuotes(); quotesWere = JSON.stringify(tidyQuotes());
-    was = read(); turnTo(tabs[0]); $('quotes').scrollTop = 0;
+    draft = structuredClone(state.habits); drawEditor(); habitsWere = tidyHabits();
+    was = read(); turnTo(tabs[0]); $('quotes').scrollTop = $('habits').scrollTop = 0;
     openPane($('settings'));
   }
   function keepSettings() {
     const next = read(), old = was, changed = (name) => next[name] !== old[name];
     was = next;
-    keepQuotes();
+    keepHabits(); keepQuotes();
     if (changed('sound')) {
       Sound.setOn(next.sound);
       try { localStorage.setItem(KEY + '.quiet', next.sound ? '0' : '1'); } catch { /* storage is off */ }
@@ -729,7 +728,6 @@
   }
   $('corner').onchange = freePlace;
   $('gear').onclick = openSettings;
-  $('toEditor').onclick = () => { keepSettings(); Tablets.onedit(); };
   $('settings').querySelector('form').onsubmit = keepSettings;
 
   $('add').onclick = () => {
@@ -737,22 +735,23 @@
     drawEditor();
     $('editRows').lastChild.querySelector('.cat').focus();
   };
-  // Save and a click outside both keep the changes. Cancel, the cross and Escape throw them away.
-  function keepDraft() {
-    const before = state.habits;
-    state.habits = draft.map((h) => ({
-      ...h, name: h.name.trim(), worth: L.worth(h), subs: h.subs.map((t) => ({ ...t, name: t.name.trim(), worth: L.worth(t) })).filter((t) => t.name),
-    })).filter((h) => h.name);
-    if (!L.same(before, state.habits)) state.habitsAt = L.after(now(), state.habitsAt);
+  const tidyHabits = () => draft.map((h) => ({
+    ...h, name: h.name.trim(), worth: L.worth(h), subs: h.subs.map((t) => ({ ...t, name: t.name.trim(), worth: L.worth(t) })).filter((t) => t.name),
+  })).filter((h) => h.name);
+  // Only what was edited here counts, so habits that came from the other device meanwhile stay.
+  function keepHabits() {
+    const next = tidyHabits();
+    if (L.same(next, habitsWere)) return;
+    habitsWere = structuredClone(next); state.habits = next; state.habitsAt = L.after(now(), state.habitsAt);
     L.settle(state, today(), now());
     save(); drawAll();
   }
-  $('editor').querySelector('form').onsubmit = keepDraft;
+  // Save and a click outside both keep the changes. Cancel, the cross and Escape throw them away.
   // Only a press that starts on the backdrop counts, so dragging a text selection out is safe.
-  for (const [d, keep] of [[$('editor'), keepDraft], [$('settings'), keepSettings]]) d.addEventListener('pointerdown', (e) => {
-    const r = d.getBoundingClientRect();
+  $('settings').addEventListener('pointerdown', (e) => {
+    const d = $('settings'), r = d.getBoundingClientRect();
     const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
-    if (e.target === d && !inside) { e.preventDefault(); keep(); d.close(); }
+    if (e.target === d && !inside) { e.preventDefault(); keepSettings(); d.close(); }
   });
 
   // ---- Buttons and test lab ----
@@ -844,7 +843,6 @@
     settings: openSettings,
     // Back closes what is open. False when nothing was.
     back() {
-      if ($('editor').open) { keepDraft(); $('editor').close(); return true; }
       if ($('pair').open) { $('pair').close(); return true; }
       if ($('settings').open) { keepSettings(); $('settings').close(); return true; }
       const scene = ['gold', 'death'].find((id) => !$(id).hidden);
@@ -906,7 +904,7 @@
     if (document.hidden) return;
     shownAt = Date.now();
     if (sync) sync.hurry();
-    if (!lab && !sceneOpen && !$('editor').open) { state = load(); drawAll(); rollDay(); }
+    if (!lab && !sceneOpen) { state = load(); drawAll(); rollDay(); }
   });
   addEventListener('storage', (e) => { if (e.key === KEY && e.newValue) absorb(load()); });
   addEventListener('pointerdown', () => Sound.start(), { once: true });
@@ -914,6 +912,5 @@
   if (phone) Sound.start();
 
   if (today() < state.lastSeen) state.lastSeen = today();
-  Stone.plate($('past'), { shift: 300, radius: 16, rim: .45, depth: 11, tone: Stone.GREY, shadow: 70 });
   save(); drawAll(); second(); Fx.start();
 })();

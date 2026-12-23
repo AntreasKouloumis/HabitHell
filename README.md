@@ -18,7 +18,7 @@ HabitHell is a habit tracker that makes finishing a habit feel huge and ignoring
 - Leave one open and the streak dies at midnight. Yesterday is gone forever, and something laughs about it.
 - The closer midnight gets, the redder the room, the faster the heartbeat and the louder the drone.
 - The whole year is one heat chart, cut into grey stone and tilting with the mouse. Golden days are gold, lost days are black.
-- Press the quill at the top of a tablet to edit your habits, set how many halos each one pays, and pick the weekdays each category is due. Drag the dots in front of a row to change the order. A day with nothing due does not break a streak.
+- Open Habits in the settings to edit your habits, set how many halos each one pays, and pick the weekdays each category is due. Drag the dots in front of a row to change the order. A day with nothing due does not break a streak.
 
 Your habits and days are saved on your own device: in the browser, in the Windows app or on your phone. Each keeps its own copy. A connected PC and phone share theirs, and Android's own backup may copy the phone's.
 
