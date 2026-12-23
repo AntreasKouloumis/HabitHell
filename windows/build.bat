@@ -1,5 +1,5 @@
 @echo off
-title Build HabitHell for Windows
+title Build HabitHell
 cd /d "%~dp0"
 rem Builds HabitHell.exe in the project folder with the .NET SDK, then starts it. "build.bat ci" only builds.
 where dotnet >nul 2>nul
