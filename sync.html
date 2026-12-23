@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<!-- The Android app runs this page without a screen, so the phone stays equal to the PC while the app is closed. -->
+<html lang="en">
+<meta charset="utf-8">
+<title>HabitHell sync</title>
+<script src="logic.js"></script>
+<script src="sync.js"></script>
+<script>
+  const KEY = 'habithell.v1', phone = window.HabitHellApp, L = Logic;
+  function load() {
+    try {
+      const s = JSON.parse(localStorage.getItem(KEY));
+      if (s && Array.isArray(s.habits) && s.days) return L.upgrade(s, Date.now());
+    } catch { /* unreadable storage starts fresh */ }
+    return L.freshState(Date.now());
+  }
+  let state = load(), sync = null;
+  function put(next) {
+    state = L.merge(load(), next);
+    localStorage.setItem(KEY, JSON.stringify(state));
+    phone.day(JSON.stringify(L.brief(state, Date.now())));
+  }
+  function join() {
+    if (sync) sync.stop();
+    sync = null;
+    const link = phone.link();
+    if (link) sync = Sync.start({ link: JSON.parse(link), role: 'phone', get: () => state, put, status: (on) => phone.setStatus(on), dropped: () => { phone.setLink(''); phone.setStatus(false); } });
+  }
+  // The screen saved something. What arrived from the PC in the same moment is merged back in.
+  addEventListener('storage', (e) => {
+    if (e.key !== KEY || !e.newValue) return;
+    const saved = load(), merged = L.merge(saved, state);
+    if (L.same(saved, merged)) state = saved; else put(merged);
+    if (sync) sync.push();
+  });
+  window.Link = {
+    hurry() { if (sync) sync.hurry(); },
+    pair(code) { Sync.accept(code, (link) => { phone.setLink(JSON.stringify(link)); join(); phone.say('Your PC is connected.'); }, (why) => phone.say(why)); },
+    forget() { if (sync) { const old = sync; sync = null; old.forget(); } phone.setLink(''); phone.setStatus(false); },
+  };
+  addEventListener('online', () => Link.hurry());
+  join();
+</script>

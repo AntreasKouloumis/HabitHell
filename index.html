@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#080506">
+<title>HabitHell</title>
+<link rel="icon" href="icon.png" type="image/png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="back" aria-hidden="true"></canvas>
+<button id="burger" type="button" popovertarget="menu" aria-label="Settings"><i></i><i></i><i></i></button>
+<div id="menu" popover aria-label="Settings">
+  <button id="sound" type="button">Sound on</button>
+  <button id="bubble" type="button" hidden></button>
+  <button id="nags" type="button" hidden></button>
+  <button id="link" type="button" hidden><span></span><small></small></button>
+  <button id="startup" type="button" hidden></button>
+  <button id="big" type="button" hidden></button>
+  <button id="labToggle" type="button"><span>Test lab</span><small>Jump to any time or day to see what happens. Your real days stay untouched.</small></button>
+</div>
+<div id="app">
+  <header>
+    <div id="haloBox"><i id="haloSpot"></i><b id="stars">0</b><span class="sr">halos</span></div>
+    <p id="line" aria-live="polite"></p>
+    <div id="combo" title="What the next habit pays, until the bar runs out"><i></i><b></b><span class="sr">for the next habit</span><time></time></div>
+  </header>
+  <div id="clock" class="sr" role="timer"></div>
+
+  <main id="arena">
+    <section class="tablet" id="left" aria-label="Habits"></section>
+    <div id="tube" role="progressbar" aria-label="Today" aria-valuemin="0" aria-valuemax="100">
+      <span id="percent">5%</span>
+      <div id="glass"><div id="fill"></div></div>
+      <canvas id="fire" aria-hidden="true"></canvas>
+      <div id="bulb"><b id="streak">0</b><span id="streakLabel">days</span></div>
+    </div>
+    <section class="tablet" id="right" aria-label="More habits"></section>
+  </main>
+
+  <section id="past" aria-label="This year">
+    <p class="stat"><b id="goldDays"></b> golden <s>/</s> <b id="daysLeft"></b> <span id="daysLeftWord"></span></p>
+    <h2 id="dayDate"></h2>
+    <p class="stat" id="dayInfo" role="img"><b id="dayDone"></b> done <s>/</s> <b id="dayTotal"></b> <span id="dayTotalWord"></span></p>
+    <div id="year"><div id="months"></div><div id="days"></div></div>
+    <p id="legend">Less <i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="gold"></i> Golden</p>
+  </section>
+</div>
+
+<aside id="lab" hidden aria-label="Test lab">
+  <p>Test lab. Nothing here touches your real days.</p>
+  <label>Time <input id="labTime" type="range" min="0" max="1439" step="1"></label>
+  <label>Next tick
+    <select id="labCrit">
+      <option value="">Random</option><option value="0.9">1x</option><option value="0.2">2x</option>
+      <option value="0.05">5x</option><option value="0">20x</option>
+    </select>
+  </label>
+  <button id="labOne" type="button">Leave one open</button>
+  <button id="labNext" type="button">Jump to tomorrow</button>
+  <button id="labClear" type="button">Clear today</button>
+</aside>
+
+<canvas id="fx" aria-hidden="true"></canvas>
+<div id="flash" aria-hidden="true"></div>
+<div id="crit" aria-hidden="true"></div>
+<div id="banner" aria-hidden="true"></div>
+
+<section id="gold" class="scene" hidden role="dialog" aria-modal="true" aria-labelledby="goldTitle">
+  <p id="goldTop"></p>
+  <h1 id="goldTitle">Saved</h1>
+  <p id="goldStreak"></p>
+  <button id="goldClose" type="button">Sleep with a clear conscience</button>
+</section>
+
+<section id="death" class="scene" hidden role="dialog" aria-modal="true" aria-labelledby="deathTitle">
+  <p id="deathTop"></p>
+  <h1 id="deathTitle"></h1>
+  <p id="deathMissed"></p>
+  <button id="deathClose" type="button">Start again</button>
+</section>
+
+<dialog id="editor" aria-labelledby="editTitle">
+  <form method="dialog">
+    <h2 id="editTitle">Your habits</h2>
+    <p id="editHelp">The gold number is how many halos a habit pays. Drag the dots to change the order. The list splits itself evenly over both tablets.</p>
+    <ul id="editRows"></ul>
+    <button id="add" type="button">Add a category</button>
+    <button id="done" value="ok">Save</button>
+  </form>
+</dialog>
+
+<dialog id="pair" aria-labelledby="pairTitle">
+  <h2 id="pairTitle">Connect your phone</h2>
+  <p id="pairHelp"></p>
+  <canvas id="code" role="img" aria-label="Pairing code"></canvas>
+  <form method="dialog"><button>Cancel</button></form>
+</dialog>
+
+<script src="logic.js"></script>
+<script src="sync.js"></script>
+<script src="qr.js"></script>
+<script src="audio.js"></script>
+<script src="words.js"></script>
+<script src="gaze.js"></script>
+<script src="back.js"></script>
+<script src="fire.js"></script>
+<script src="stone.js"></script>
+<script src="shatter.js"></script>
+<script src="tablets.js"></script>
+<script src="fx.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

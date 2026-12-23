@@ -1,0 +1,143 @@
+// Keeps two devices equal. They meet in a private room on a relay, which only passes on messages it cannot read.
+// The room's name and the keys all come from one secret that the pairing code carries. No DOM in here, so Node can test it.
+(function (root) {
+  const L = root.Logic;
+  const CODE = /^habithell:\/\/([A-Za-z0-9.-]+(?::\d+)?)\/([A-Za-z0-9_-]{43})$/;
+  const PING_MS = 5e4, DEAD_MS = 17e4;
+  const text = new TextEncoder(), words = new TextDecoder();
+
+  const to64 = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const from64 = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+  const secret = () => to64(crypto.getRandomValues(new Uint8Array(32)));
+  const code = (host, key) => `habithell://${host}/${key}`;
+  const parse = (s) => { const m = CODE.exec(String(s).trim()); return m && { host: m[1], secret: m[2] }; };
+
+  // One key for each direction, so a message can never be sent back to the side it came from.
+  async function keysOf(link, role) {
+    const base = await crypto.subtle.importKey('raw', from64(link.secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+    const make = async (label) => new Uint8Array(await crypto.subtle.sign('HMAC', base, text.encode('habithell ' + label)));
+    const aes = async (label, use) => crypto.subtle.importKey('raw', await make(label), 'AES-GCM', false, [use]);
+    const other = role === 'pc' ? 'phone' : 'pc';
+    return { room: to64(await make('room')).slice(0, 22), out: await aes('from ' + role, 'encrypt'), in: await aes('from ' + other, 'decrypt') };
+  }
+  async function seal(key, message) {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const body = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, text.encode(JSON.stringify(message))));
+    const all = new Uint8Array(12 + body.length);
+    all.set(iv); all.set(body, 12);
+    return all;
+  }
+  // Null when it was not made with this secret.
+  async function unseal(key, data) {
+    try {
+      const all = new Uint8Array(data);
+      return JSON.parse(words.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(0, 12) }, key, all.slice(12))));
+    } catch { return null; }
+  }
+
+  // One connection that comes back by itself until stop(). `there` and `gone` tell about the other device.
+  function connect(link, role, { there, gone = () => {}, message, open = (url) => new WebSocket(url) }) {
+    let ws = null, keys = null, stopped = false, delay = 1, retry = 0, heard = 0, met = false, inbox = Promise.resolve(), outbox = Promise.resolve();
+    const leave = () => { if (met) { met = false; gone(); } };
+    async function start() {
+      clearTimeout(retry);
+      keys = keys || await keysOf(link, role);
+      if (stopped || ws) return;
+      // Only a relay on this same machine goes without TLS.
+      const mine = ws = open(`${link.host.startsWith('127.0.0.1') ? 'ws' : 'wss'}://${link.host}/${role}/${keys.room}`);
+      mine.binaryType = 'arraybuffer';
+      heard = Date.now();
+      mine.onmessage = ({ data }) => {
+        if (mine !== ws) return;
+        heard = Date.now(); delay = 1;
+        if (data === 'on') { met = true; there(); } else if (data === 'off') leave();
+        if (typeof data === 'string') return;
+        inbox = inbox.then(async () => { const m = await unseal(keys.in, data); if (m && !stopped) await message(m); }).catch((e) => console.error(e));
+      };
+      mine.onclose = mine.onerror = (e) => {
+        if (mine !== ws) return;
+        ws = null; leave();
+        // 4000: another connection of this same device took over.
+        if (!stopped) retry = setTimeout(start, (e && e.code === 4000 ? 60 : delay) * 1000);
+        delay = Math.min(60, delay * 2);
+      };
+    }
+    function drop() { const old = ws; ws = null; leave(); if (old) try { old.close(); } catch { /* already closed */ } }
+    const beat = setInterval(() => {
+      if (!ws) return;
+      if (Date.now() - heard > DEAD_MS) { drop(); start(); } else if (ws.readyState === 1) ws.send('ping');
+    }, PING_MS);
+    if (beat.unref) beat.unref(); // in Node, a waiting link does not keep the tests open
+    start();
+    return {
+      send(m) {
+        outbox = outbox.then(async () => { const data = await seal(keys.out, m); if (ws && ws.readyState === 1) ws.send(data); }).catch(() => {});
+        return outbox;
+      },
+      // Skips the wait, now that someone is looking.
+      hurry() { if (!ws && !stopped) { delay = 1; start(); } else if (ws && ws.readyState === 1 && Date.now() - heard > PING_MS * 1.5) { drop(); start(); } },
+      stop() { stopped = true; clearInterval(beat); clearTimeout(retry); drop(); },
+    };
+  }
+
+  // Keeps `get()` and `put(state)` equal on both sides. `status(on)` is true once the other device has answered.
+  function start({ link, role, get, put, status, dropped, open }) {
+    let on = false, sent = null;
+    const show = (v) => { if (v !== on) { on = v; status(on); } };
+    const line = connect(link, role, {
+      open,
+      there() { sent = get(); line.send({ state: sent, all: true }); },
+      gone() { show(false); },
+      message(m) {
+        if (m.bye) { stop(); dropped(); return; }
+        if (!m.state) return;
+        const mine = get(), merged = L.merge(mine, m.state), gap = L.missing(merged, m.state, !!m.all);
+        if (!L.same(mine, merged)) put(merged);
+        sent = merged;
+        if (gap) line.send({ state: gap });
+        show(true);
+      },
+    });
+    function stop() { line.stop(); show(false); }
+    return {
+      // Call after every change here. Only the days that changed travel.
+      push() {
+        const now = get();
+        const gap = sent ? L.missing(now, sent, true) : now;
+        sent = now;
+        if (gap) line.send({ state: gap });
+      },
+      hurry: line.hurry,
+      async forget() { await line.send({ bye: true }); setTimeout(stop, 400); },
+      stop,
+    };
+  }
+
+  // The PC shows a code and waits. The phone answers with a new secret, so a photo of the code is worthless later.
+  function offer(host, done, open) {
+    const link = { host, secret: secret() };
+    const line = connect(link, 'pc', {
+      open, there() {},
+      async message(m) {
+        if (!/^[A-Za-z0-9_-]{43}$/.test(m.pair || '')) return;
+        await line.send({ paired: true });
+        setTimeout(line.stop, 1500);
+        done({ host, secret: m.pair });
+      },
+    });
+    return { code: code(host, link.secret), stop: line.stop };
+  }
+  function accept(scanned, done, fail, open) {
+    const once = parse(scanned);
+    if (!once) { fail('That is not a HabitHell code.'); return; }
+    const link = { host: once.host, secret: secret() };
+    const late = setTimeout(() => { line.stop(); fail('Your PC did not answer. Show a new code and scan it again.'); }, 20000);
+    const line = connect(once, 'phone', {
+      open,
+      there() { line.send({ pair: link.secret }); },
+      message(m) { if (m.paired) { clearTimeout(late); line.stop(); done(link); } },
+    });
+  }
+
+  root.Sync = { start, offer, accept, parse, secret, keysOf };
+})(globalThis);

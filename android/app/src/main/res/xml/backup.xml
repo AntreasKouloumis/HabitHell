@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The days are backed up. The secret shared with the PC stays on this phone. -->
+<data-extraction-rules>
+    <cloud-backup><exclude domain="sharedpref" path="link.xml" /></cloud-backup>
+    <device-transfer><exclude domain="sharedpref" path="link.xml" /></device-transfer>
+</data-extraction-rules>

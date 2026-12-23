@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">HabitHell</string>
+    <string name="bubble_offer">Keep today in a bubble over your other apps? It shows the hours left and how many habits are open. If Android shows a list of apps next, choose HabitHell and allow it.</string>
+    <string name="turn_on">Turn on</string>
+    <string name="turn_off">Turn off</string>
+    <string name="not_now">Not now</string>
+    <string name="bubble_on">The HabitHell bubble is on</string>
+    <string name="nags_blocked">Notifications are blocked. Allow them for HabitHell in Android\'s settings.</string>
+    <string name="pair_ask">Connect with the PC that made this code? Both will share the same habits and days.</string>
+    <string name="pair">Connect</string>
+    <string name="pairing">Connecting with your PC…</string>
+    <string name="scan_failed">The scanner did not start: %1$s</string>
+    <string name="channel_nags">Reminders</string>
+    <string name="channel_bubble">Bubble</string>
+    <color name="room">#080506</color>
+    <color name="ember">#1B0F10</color>
+    <color name="track">#4A2A22</color>
+    <color name="bone">#F6EEE4</color>
+    <color name="fire">#FF5A1F</color>
+    <color name="gold">#FFC53D</color>
+    <style name="App" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/room</item>
+        <item name="android:colorAccent">@color/fire</item>
+        <item name="android:statusBarColor">@color/room</item>
+        <item name="android:navigationBarColor">@color/room</item>
+    </style>
+    <style name="Panel" parent="App">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:windowAnimationStyle">@android:style/Animation.InputMethod</item>
+    </style>
+</resources>
