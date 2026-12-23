@@ -118,7 +118,7 @@ class Panel : Form
             : core.Environment.CreateWebResourceResponse(file, 200, "OK", $"Content-Type: {type}\nCache-Control: no-store");
     }
 
-    string Values() => JsonSerializer.Serialize(new { bubble = shell.Settings.Bubble, place = new { corner = shell.Settings.Corner, x = shell.Settings.PadX, y = shell.Settings.PadY }, startup = Startup.On, big, link = shell.Settings.GetLink(), relay = Settings.Relay() });
+    string Values() => JsonSerializer.Serialize(new { name = Environment.MachineName, bubble = shell.Settings.Bubble, place = new { corner = shell.Settings.Corner, x = shell.Settings.PadX, y = shell.Settings.PadY }, startup = Startup.On, big, link = shell.Settings.GetLink(), relay = shell.Settings.Relay() });
 
     /// <summary>The same object the Android app gives the page. It answers at once from a copy of the settings.</summary>
     string Bridge() => $$"""
@@ -126,7 +126,7 @@ class Panel : Form
           const v = {{Values()}}, send = (name, value) => chrome.webview.postMessage({ name, value });
           const set = (name) => (value) => { v[name] = value; send(name, value); if (window.HabitHell) HabitHell.drawPhone(); };
           return {
-            kind: () => 'pc', buzz() {}, day: (s) => send('day', s), hide: () => send('hide', ''), fitPane: (width, height) => send('pane', { width, height }), relay: () => v.relay,
+            kind: () => 'pc', name: () => v.name, buzz() {}, day: (s) => send('day', s), hide: () => send('hide', ''), fitPane: (width, height) => send('pane', { width, height }), relay: () => v.relay, setRelay: set('relay'),
             bubble: () => v.bubble, setBubble: set('bubble'), startup: () => v.startup, setStartup: set('startup'),
             big: () => v.big, setBig: set('big'), place: () => v.place, setPlace: set('place'), link: () => v.link, setLink: set('link'),
             tell(next) { Object.assign(v, next); if (window.HabitHell) HabitHell.drawPhone(); },
@@ -147,6 +147,7 @@ class Panel : Form
             case "bubble": shell.SetBubble(value.GetBoolean()); break;
             case "startup": Startup.On = value.GetBoolean(); break;
             case "link": shell.Settings.SetLink(value.GetString()!); break;
+            case "relay": shell.Settings.RelayHost = value.GetString(); shell.Settings.Save(); Tell(); break;
             case "big": SetBig(value.GetBoolean()); break;
             case "hide": Fold(); break;
             case "pane": pane?.Fit(value.GetProperty("width").GetInt32(), value.GetProperty("height").GetInt32(), Area); break;
@@ -158,9 +159,9 @@ class Panel : Form
 
     int S(float v) => (int)MathF.Round(v * DeviceDpi / 96);
     int Head => big ? 0 : S(HeadHeight);
-    Rectangle CloseSpot => new(ClientSize.Width - S(14 + 31), S(3), S(30), S(26));
-    Rectangle FoldSpot => new(ClientSize.Width - S(14 + 63), S(3), S(30), S(26));
-    Rectangle GearSpot => new(ClientSize.Width - S(14 + 95), S(3), S(30), S(26));
+    Rectangle CloseSpot => new(ClientSize.Width - S(15 + 31), S(3), S(30), S(26));
+    Rectangle FoldSpot => new(ClientSize.Width - S(15 + 63), S(3), S(30), S(26));
+    Rectangle GearSpot => new(ClientSize.Width - S(15 + 95), S(3), S(30), S(26));
     Rectangle MarkSpot => new(S(10), 0, S(32), S(HeadHeight));
 
     public void Set(Brief? next) { brief = next; Look(); Invalidate(); }
@@ -193,8 +194,8 @@ class Panel : Form
         g.DrawImage(mark, S(26) - size / 2, S(16) - size / 2, size, size);
         using var bold = new Font(TextFont, 9.5f * DeviceDpi / 72, GraphicsUnit.Pixel);
         const TextFormatFlags middle = TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine;
-        int x = S(40), wide = TextRenderer.MeasureText(g, "HabitHell", bold, Size.Empty, middle).Width;
-        TextRenderer.DrawText(g, "HabitHell", bold, new Rectangle(x, 0, wide, S(HeadHeight)), Bone, middle);
+        int x = S(42), wide = TextRenderer.MeasureText(g, "HabitHell", bold, Size.Empty, middle).Width;
+        TextRenderer.DrawText(g, "HabitHell", bold, new Rectangle(x, S(1), wide, S(HeadHeight)), Bone, middle);
         x += wide + S(6);
         bool clean = brief is { Open: 0 };
         if (brief != null && !clean)
@@ -214,7 +215,8 @@ class Panel : Form
         if (open) Button(g, GearSpot, "\uE713", hover == 3 ? Line : null);
         Button(g, FoldSpot, open ? "\uE70D" : "\uE70E", hover == 1 ? Line : null);
         Button(g, CloseSpot, "\uE8BB", hover == 2 ? CloseHover : null);
-        // The day fills up along the lower edge
+        // Unfolded, the day fills up along the lower edge. On the folded tab a line there makes it look less tall than LaunchWick's.
+        if (!open) return;
         int thick = S(2);
         using var track = new SolidBrush(Line);
         using var done = new SolidBrush(clean ? Gold : Fire);

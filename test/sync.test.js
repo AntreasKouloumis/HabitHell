@@ -137,3 +137,12 @@ test('a message with the wrong key changes nothing, and unpairing reaches the ot
   await wait(450);
   pc.sync.stop();
 });
+
+test('each device learns the name of the other', async () => {
+  const net = relay(), link = newLink(), heard = {};
+  const side = (role, name) => S.start({ link, role, name, open: net.open, get: () => L.freshState(now), put() {}, status() {}, dropped() {}, named: (n) => { heard[role] = n; } });
+  const pc = side('pc', 'MSI'), phone = side('phone', 'x'.repeat(60));
+  await until(() => heard.pc && heard.phone);
+  assert.deepEqual(heard, { phone: 'MSI', pc: 'x'.repeat(40) });
+  pc.stop(); phone.stop();
+});

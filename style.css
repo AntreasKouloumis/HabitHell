@@ -298,7 +298,7 @@ dialog .shut:hover { background-color: #c42b1c; color: #fff; }
 .card { padding: 4px 0; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); } .card + .card { margin-top: 14px; }
 .card > * { min-height: 48px; margin: 0 16px; padding: 8px 0; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .card > :not([hidden]) ~ * { border-top: 1px solid var(--line); }
-.card select { width: 210px; } .card input[type=number] { width: 84px; padding-right: 6px; } .card :disabled { opacity: .4; } .card button { flex: none; } .card option { background: var(--raised); }
+.card select { width: 210px; } #relay { width: 290px; min-width: 0; } .card input[type=number] { width: 84px; padding-right: 6px; } .card :disabled { opacity: .4; } .card button { flex: none; } .card option { background: var(--raised); }
 .card input[type=checkbox] { appearance: none; flex: none; position: relative; width: 40px; height: 20px; min-height: 0; padding: 0; border-radius: 10px; cursor: pointer; }
 .card input[type=checkbox]::after { content: ""; position: absolute; left: 3px; top: 3px; width: 12px; height: 12px; border-radius: 50%; background: var(--ash); transition: translate .12s; }
 .card input[type=checkbox]:checked { border-color: var(--ember); background: var(--ember); } .card input[type=checkbox]:checked::after { translate: 20px; background: #fff; }

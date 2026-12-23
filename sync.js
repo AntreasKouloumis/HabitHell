@@ -90,17 +90,19 @@
   }
 
   // Keeps `get()` and `put(state)` equal on both sides. `status(on)` is true once the other device has answered.
-  function start({ link, role, get, put, status, dropped, open }) {
+  // `name` is what this device is called. `named(name)` hears the name of the other one.
+  function start({ link, role, name, get, put, status, dropped, named = () => {}, open }) {
     let on = false, sent = null;
     // A copy, because the page goes on changing its state in place and every change must show against this one.
     const keep = (state) => { sent = structuredClone(state); };
     const show = (v) => { if (v !== on) { on = v; status(on); } };
     const line = connect(link, role, {
       open,
-      there() { keep(get()); line.send({ state: sent, all: true }); },
+      there() { keep(get()); line.send({ state: sent, all: true, name }); },
       gone() { show(false); },
       message(m) {
         if (m.bye) { stop(); dropped(); return; }
+        if (m.name && typeof m.name === 'string') named(m.name.slice(0, 40));
         if (!m.state) return;
         const mine = get(), merged = L.merge(mine, m.state), gap = L.missing(merged, m.state, !!m.all);
         if (!L.same(mine, merged)) put(merged);

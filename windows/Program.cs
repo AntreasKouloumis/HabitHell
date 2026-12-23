@@ -72,6 +72,8 @@ class Settings
     };
     public string? Screen { get; set; }
     public string? Sealed { get; set; }
+    /// <summary>Only set when it is not the one LaunchWick uses.</summary>
+    public string? RelayHost { get; set; }
 
     static string File_ => Path.Combine(Program.Folder, "settings.json");
 
@@ -104,8 +106,9 @@ class Settings
     }
 
     /// <summary>The relay LaunchWick set up on this PC. It only passes on messages it cannot read.</summary>
-    public static string Relay()
+    public string Relay()
     {
+        if (!string.IsNullOrEmpty(RelayHost)) return RelayHost;
         try
         {
             string file = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Launchwick", "state.json");

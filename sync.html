@@ -20,11 +20,16 @@
     localStorage.setItem(KEY, JSON.stringify(state));
     phone.day(JSON.stringify(L.brief(state, Date.now())));
   }
+  // The PC's name is kept with the link, so the settings can show it at any time.
+  function named(name) {
+    const link = phone.link() && JSON.parse(phone.link());
+    if (link && link.name !== name) phone.setLink(JSON.stringify({ ...link, name }));
+  }
   function join() {
     if (sync) sync.stop();
     sync = null;
     const link = phone.link();
-    if (link) sync = Sync.start({ link: JSON.parse(link), role: 'phone', get: () => state, put, status: (on) => phone.setStatus(on), dropped: () => { phone.setLink(''); phone.setStatus(false); } });
+    if (link) sync = Sync.start({ link: JSON.parse(link), role: 'phone', name: phone.name(), named, get: () => state, put, status: (on) => phone.setStatus(on), dropped: () => { phone.setLink(''); phone.setStatus(false); } });
   }
   // The screen saved something. What arrived from the PC in the same moment is merged back in.
   addEventListener('storage', (e) => {

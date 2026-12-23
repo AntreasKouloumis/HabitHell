@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.VibrationEffect
@@ -133,6 +134,10 @@ object Link {
 open class Bridge(private val app: Context) {
     @JavascriptInterface
     fun kind() = "phone"
+
+    /** What the PC calls this phone in its settings. */
+    @JavascriptInterface
+    fun name() = "${Build.MANUFACTURER} ${Build.MODEL}"
 
     /** Lengths in milliseconds, starting with a buzz, like the web's own vibrate. */
     @JavascriptInterface

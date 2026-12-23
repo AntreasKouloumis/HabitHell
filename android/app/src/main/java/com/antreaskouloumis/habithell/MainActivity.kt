@@ -156,7 +156,7 @@ open class MainActivity : Activity() {
         fun scan() = runOnUiThread { scanCode() }
 
         @JavascriptInterface
-        fun forget() = runOnUiThread { Link.forget(app) }
+        fun forget() = runOnUiThread { unpair() }
     }
 
     // ---------- the PC ----------
@@ -166,6 +166,12 @@ open class MainActivity : Activity() {
         GmsBarcodeScanning.getClient(this, options).startScan()
             .addOnSuccessListener { Link.pair(this, it.rawValue.orEmpty()) }
             .addOnFailureListener { Toast.makeText(this, getString(R.string.scan_failed, it.message), Toast.LENGTH_LONG).show() }
+    }
+
+    private fun unpair() {
+        AlertDialog.Builder(this).setMessage(R.string.unpair_ask)
+            .setPositiveButton(R.string.unpair) { _, _ -> Link.forget(this) }
+            .setNegativeButton(R.string.cancel, null).show()
     }
 
     /** A code read by another app: ask first, because any page could open such a link. */

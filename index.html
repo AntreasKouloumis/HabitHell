@@ -115,7 +115,14 @@
         </div>
       </section>
       <section id="pageLink" role="tabpanel">
-        <div class="card"><p><span id="linkInfo"></span> <button id="link" type="button"></button></p></div>
+        <div class="card">
+          <p id="pairRow">New phone <button id="pairNew" class="main" type="button">Pair a phone</button></p>
+          <p id="linkRow"><span id="linkInfo"></span> <button id="link" type="button"></button></p>
+        </div>
+        <div class="card" id="relayCard" hidden>
+          <p id="relayRow">Relay <button id="relayChange" type="button" aria-label="Change the relay address">Change</button></p>
+          <label id="relayField" hidden>Relay address <input id="relay" type="text" maxlength="200" spellcheck="false" autocomplete="off" placeholder="Set up by LaunchWick"></label>
+        </div>
       </section>
       <section id="pageLab" role="tabpanel" aria-label="Test lab">
         <div class="card"><p><span>Jump to any time or day to see what happens. Your real days stay untouched.</span> <button id="labToggle" type="button">Open</button></p></div>
@@ -126,7 +133,7 @@
 </dialog>
 
 <dialog id="pair" tabindex="-1" autofocus aria-labelledby="pairTitle">
-  <header><img src="icon.png" alt=""><h2 id="pairTitle">Connect your phone</h2><button class="shut" type="button" aria-label="Close"></button></header>
+  <header><img src="icon.png" alt=""><h2 id="pairTitle">Pair a phone</h2><button class="shut" type="button" aria-label="Close"></button></header>
   <div class="body"><p class="help" id="pairHelp"></p><canvas id="code" role="img" aria-label="Pairing code"></canvas></div>
 </dialog>
 

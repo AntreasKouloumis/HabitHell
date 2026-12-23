@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- On Windows the bubble is now a small tab that unfolds into the page, the same size as LaunchWick's folded tab. It shows the open habits and a line that fills with the day, sits in any corner with its own padding or anywhere you drop it, and stays open until you fold it.
+- On Windows the bubble is now a small tab that unfolds into the page, the same size as LaunchWick's folded tab. It shows the open habits, sits in any corner with its own padding or anywhere you drop it, and stays open until you fold it.
 - The bubble on Android is a glass ball now, with a larger flame behind a fisheye lens and the ring around its rim.
 - The bubble gives way under a press, springs to the side, can be thrown and snaps into the cross with a buzz. The panel slides up faster.
 - The page runs much smoother on phones and opens almost at once after the first time, because the stone is cut in the background and kept.
@@ -21,6 +21,7 @@
 - The side of the tablets is broken rock now, with facets that catch the light, and a rim light runs along their top.
 - A day without a finished habit says 0% and its halo is dark. The fire in the vial keeps its low level.
 - The halo above the vial starts its fill with a clean piece of gold. The dark ring covered both ends of it.
+- The connection setting shows the other device by its name, with a button to unpair it, like in LaunchWick. On the PC it also has the same rows for a new phone and for the relay.
 - Ticks from the PC reach the phone again after it slept or changed networks. Both sides now notice a dead connection within seconds of the screen turning on or a change being made.
 - Every tick and undo now reaches the other device. Before, only the first change after a message was sent, and later ones waited for a new connection.
 - The lowest habit of a tablet can be pressed again. The stone of the year lay over it.

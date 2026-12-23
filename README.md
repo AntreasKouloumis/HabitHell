@@ -32,7 +32,7 @@ To build it, install the [.NET SDK](https://dotnet.microsoft.com/download) 9 or 
 
 ## Connect the PC and the phone
 
-Choose **Connect phone** in the settings on the PC, under **Phone app**. Then choose **Connect PC** in the settings on the phone, under **PC**, and point the phone at the code.
+Choose **Pair a phone** in the settings on the PC, under **Phone app**. Then choose **Pair with PC** in the settings on the phone, under **PC**, and point the phone at the code.
 
 - Both then show the same habits, days and halos. A tick on one reaches the other within seconds, even with the phone app closed, as long as its bubble is on.
 - Changes made offline are merged once both are online at the same time. The relay between them stores nothing.

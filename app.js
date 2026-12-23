@@ -704,6 +704,7 @@
     if (onPc) {
       const { corner, x, y } = phone.place();
       $('corner').value = corner; $('padX').value = x; $('padY').value = y; freePlace();
+      $('relay').value = phone.relay(); $('relayRow').hidden = false; $('relayField').hidden = true;
       $('startup').checked = phone.startup(); $('big').checked = phone.big();
     } else if (phone) $('nags').checked = phone.nags();
     quotes = { ...Words.fresh(), ...structuredClone(state.quotes) };
@@ -725,6 +726,11 @@
     if (changed('startup')) phone.setStartup(next.startup);
     if (changed('place')) phone.setPlace(JSON.parse(next.place));
     if (changed('big')) phone.setBig(next.big);
+    if (onPc) {
+      // "https://relay.name.workers.dev/" becomes "relay.name.workers.dev". Empty means the one LaunchWick uses.
+      const host = $('relay').value.trim().toLowerCase().replace(/^(https?|wss?):\/\//, '').split('/')[0];
+      if (host !== phone.relay() && /^([a-z0-9.-]+(:\d+)?)?$/.test(host)) phone.setRelay(host);
+    }
   }
   $('corner').onchange = freePlace;
   $('gear').onclick = openSettings;
@@ -790,12 +796,15 @@
   function drawPhone() {
     $('bubbleRow').children[0].textContent = onPc ? 'Tab on the screen' : 'Bubble';
     if (onPc) document.body.classList.toggle('barred', !phone.big());
-    const other = onPc ? 'phone' : 'PC', on = onPc ? linkOn : JSON.parse(phone.status() || '{}').on;
     clearTimeout(sure); sure = 0;
-    $('link').textContent = phone.link() ? 'Disconnect' : `Connect ${other}`;
+    $('link').textContent = phone.link() ? 'Unpair' : 'Pair with PC';
+    // On the PC the same rows as LaunchWick's phone page: a new phone, the paired one, the relay
+    $('pairRow').hidden = $('relayCard').hidden = !onPc;
+    $('linkRow').hidden = onPc && !phone.link();
     $('linkTab').querySelector('span').textContent = onPc ? 'Phone app' : 'PC';
     $('pageLink').setAttribute('aria-label', onPc ? 'Phone app' : 'PC');
-    $('linkInfo').textContent = !phone.link() ? 'Keeps the same days and habits on both.' : on ? `Your ${other} is connected.` : `Waiting for your ${other}. Changes are kept until it is back.`;
+    // The other device by its name, like in LaunchWick
+    $('linkInfo').textContent = !phone.link() ? 'Keeps the same days and habits on both.' : (JSON.parse(phone.link()).name || (onPc ? 'Phone' : 'This PC')) + (linkOn ? ', connected' : '');
   }
   function joinPhone() {
     if (sync) sync.stop();
@@ -803,9 +812,10 @@
     const link = phone.link();
     if (link) {
       sync = Sync.start({
-        link: JSON.parse(link), role: 'pc', get: () => (lab ? load() : state), put: absorb,
+        link: JSON.parse(link), role: 'pc', name: phone.name(), get: () => (lab ? load() : state), put: absorb,
         status(on) { linkOn = on; heard = Date.now(); drawPhone(); },
         dropped() { phone.setLink(''); joinPhone(); },
+        named(name) { const old = phone.link() && JSON.parse(phone.link()); if (old && old.name !== name) phone.setLink(JSON.stringify({ ...old, name })); },
       });
     }
     drawPhone();
@@ -814,23 +824,29 @@
     const host = phone.relay();
     openPane($('pair'));
     $('code').hidden = !host;
-    if (!host) { $('pairHelp').textContent = 'There is no relay yet. Pair your phone with LaunchWick once, then open this again.'; return; }
-    $('pairHelp').textContent = 'On your phone, open the settings of HabitHell, tap Connect PC and point it here.';
-    const wait = Sync.offer(host, (link) => { phone.setLink(JSON.stringify(link)); $('pair').close(); joinPhone(); say('Your phone is connected. It knows everything now.'); });
+    if (!host) { $('pairHelp').textContent = 'There is no relay yet. Pair your phone with LaunchWick once, or enter an address under Relay.'; return; }
+    $('pairHelp').textContent = 'On your phone, open the settings of HabitHell, tap Pair with PC and point it here.';
+    const wait = Sync.offer(host, (link) => {
+      // A new phone takes the place of the old one
+      if (sync) { const old = sync; sync = null; old.forget(); }
+      phone.setLink(JSON.stringify(link)); $('pair').close(); joinPhone(); say('Your phone is connected. It knows everything now.');
+    });
     Qr.draw($('code'), wait.code);
     $('pair').addEventListener('close', wait.stop, { once: true });
   }
   if (phone) {
     for (const id of ['bubbleRow', 'linkTab', ...(onPc ? ['startupRow', 'place'] : ['nagsRow'])]) $(id).hidden = false;
     $('link').onclick = () => {
-      if (!phone.link()) { keepSettings(); if (onPc) showCode(); else { $('settings').close(); phone.scan(); } return; }
-      // The second press within four seconds does it
-      if (!sure) { $('link').textContent = 'Press again'; $('linkInfo').textContent = 'Both keep the days they have.'; sure = setTimeout(drawPhone, 4000); return; }
+      if (!phone.link()) { keepSettings(); $('settings').close(); phone.scan(); return; }
+      // Android asks in a window of its own. On the PC the second press within four seconds does it.
       if (!onPc) { phone.forget(); return; }
+      if (!sure) { $('link').textContent = 'Press again'; $('linkInfo').textContent = 'Both keep the days they have.'; sure = setTimeout(drawPhone, 4000); return; }
       if (sync) { const old = sync; sync = null; old.forget(); }
       phone.setLink(''); joinPhone();
     };
     if (onPc) {
+      $('pairNew').onclick = () => { keepSettings(); showCode(); };
+      $('relayChange').onclick = () => { $('relayRow').hidden = true; $('relayField').hidden = false; $('relay').focus(); };
       joinPhone();
       // The page runs on behind the folded tab, so the tab gets a fresh count every minute.
       setInterval(tellShell, 6e4);

@@ -9,6 +9,9 @@
     <string name="notices_ask">Allow notifications? HabitHell then shows that its bubble is on, with a button to turn it off, and it can remind you.</string>
     <string name="allow">Allow</string>
     <string name="nags_blocked">Notifications are blocked. Allow them for HabitHell in Android\'s settings.</string>
+    <string name="unpair">Unpair</string>
+    <string name="unpair_ask">Unpair this phone? You need a new code from your PC to connect again. Both keep the days they have.</string>
+    <string name="cancel">Cancel</string>
     <string name="pair_ask">Connect with the PC that made this code? Both will share the same habits and days.</string>
     <string name="pair">Connect</string>
     <string name="pairing">Connecting with your PC…</string>
