@@ -4,7 +4,7 @@
 
 HabitHell is a habit tracker that makes finishing a habit feel huge and ignoring it feel bad. Every tick is a jackpot of halos, sparks and sound. Then the colour drains, and it shows you what you still owe today.
 
-> Your conscience, as a highly addictive mobile game.
+> Your eternal damnation, with daily rewards.
 
 ## How it works
 

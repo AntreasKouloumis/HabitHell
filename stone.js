@@ -33,11 +33,13 @@
       return dabs;
     }
     // The face of a slab as pixels. `rim` scales the worn edge, so small plates keep a calm middle.
-    return function face(w, h, k, { shift = 0, radius = 24, rim = 1, tone, dir = 1, depth = 17 }) {
+    return function face(w, h, k, { shift = 0, radius = 24, rim = 1, tone, dir = 1, depth = 17, arch = 0, split = 0 }) {
       const W = Math.round((w + PAD * 2) * k), H = Math.round((h + PAD * 2) * k), a = w / 2;
       const hgt = new Float32Array(W * H), edge = new Float32Array(W * H), crack = new Float32Array(W * H), hue = new Float32Array(W * H), rock = new Float32Array(W * H), cut = new Float32Array(W * H), px = new Uint8ClampedArray(W * H * 4);
       // Chunks knocked out of the rim: `bite` is how deep a point lies inside one, `gone` is where the outline itself is broken.
       const bite = new Float32Array(W * H), gone = new Float32Array(W * H).fill(99), size = Math.sqrt(rim);
+      // `arch` is how much lower the top is at its corners than in its middle.
+      const crown = (x) => arch * ((x - a) / a) ** 2;
       let dice = Math.round(shift) % 9973 + 17;
       const roll = () => (dice = dice * 16807 % 2147483647) / 2147483647;
       for (let i = 0; i < 5; i++) roll();
@@ -46,6 +48,8 @@
         // The top, the bottom and the outer side break in big scallops, everywhere else the words come close to the rim.
         const outer = dir > 0 ? t >= w && t < 2 * w + h : t >= w + h;
         const r = (8 + (outer ? 4 + roll() * 13 : roll() ** 2 * (t < w ? 18 : 8))) * size, turn = roll() * 3, c = Math.cos(turn), s = Math.sin(turn);
+        // An arched top is worn smooth, so its curve reads as one line.
+        if (arch && t < w) continue;
         const i0 = Math.max(0, Math.floor((cx - r * 2.1 + PAD) * k)), i1 = Math.min(W, Math.ceil((cx + r * 2.1 + PAD) * k)), j0 = Math.max(0, Math.floor((cy - r * 2.1 + PAD) * k)), j1 = Math.min(H, Math.ceil((cy + r * 2.1 + PAD) * k));
         for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) {
           const x = i / k - PAD - cx, y = j / k - PAD - cy, u = Math.abs(x * c + y * s), v = Math.abs(y * c - x * s), at = j * W + i;
@@ -56,36 +60,37 @@
           if (wear < gone[at]) gone[at] = wear;
         }
       }
-      // Cracks that run down from the top edge, in straight pieces that get thinner, with one branch. The long ones keep to the margins, clear of the words.
-      const vein = (x, y, turn, long, wide, fork) => {
-        let kink = 5, split = long * (.35 + roll() * .2);
+      // `split` is how wide the crack is, 1 for the long one on the right tablet. The one on the left tablet ends behind the ribbon. It runs down from the top edge, in straight pieces that get thinner, with one branch. It keeps to the margin, clear of the words.
+      const vein = (x, y, turn, long, wide, fork, lean = 0) => {
+        const from = y; let kink = 5, part = long * (.3 + roll() * .15);
         for (let s = 0; s < long; s += .5) {
           const r = wide * (1 - s / long) + .55, i0 = Math.max(0, Math.floor((x - r + PAD) * k)), i1 = Math.min(W - 1, Math.ceil((x + r + PAD) * k)), j0 = Math.max(0, Math.floor((y - r + PAD) * k)), j1 = Math.min(H - 1, Math.ceil((y + r + PAD) * k));
           for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
             const far = Math.hypot(i / k - PAD - x, j / k - PAD - y), at = j * W + i;
             cut[at] = Math.max(cut[at], Math.min(1, (1 - far / r) * 1.6));
-            if (y < 16) gone[at] = Math.min(gone[at], far - r * 1.5 * (1 - y / 16) + 30 * smooth(r * .6, r, far));
+            if (fork !== null && y < from + 16) gone[at] = Math.min(gone[at], far - r * 1.5 * (1 - (y - from) / 16) + 30 * smooth(r * .6, r, far));
           }
-          if ((kink -= .5) <= 0) { kink = 6 + roll() * 11; turn = Math.PI / 2 + (turn < Math.PI / 2 ? 1 : -1) * (.12 + roll() * .75); }
-          if (fork && (split -= .5) <= 0) { fork = false; vein(x, y, turn + (turn < Math.PI / 2 ? .9 : -.9), (long - s) * .55, wide * .5, false); }
+          if ((kink -= .5) <= 0) { kink = 6 + roll() * 11; turn = Math.PI / 2 + lean + (turn < Math.PI / 2 + lean ? 1 : -1) * (.12 + roll() * .75); }
+          if (fork && (part -= .5) <= 0) { fork = false; vein(x, y, turn + (turn < Math.PI / 2 ? .9 : -.9), (long - s) * .55, wide * .55, null); }
           x += Math.cos(turn) * .5; y += Math.sin(turn) * .5;
         }
       };
-      const tight = w < 260 ? .55 : 1;
-      for (const [at, long] of dir > 0 ? [[.1, 135], [.45, 40], [.9, 74]] : [[.15, 128], [.55, 40], [.94, 112]]) vein(at * w, -3, Math.PI / 2 + (roll() - .5) * .7, long * tight, 2.7 * Math.sqrt(tight), long > 50);
+      // A narrow tablet has hardly any margin, so there it leans towards the edge.
+      const slim = w < 260, at = w * (dir > 0 ? (slim ? .17 : .08) : .7), long = dir > 0 ? h * (slim ? .2 : .4) : arch * 1.9;
+      if (split) vein(at, crown(at) - 3, Math.PI / 2 - .3, long, (slim ? 3 : 4) * Math.sqrt(split), true, dir < 0 ? -.2 : slim ? .22 : 0);
       // Raw rock runs along the bottom and the outer side only. `band` is how wide it is.
       const band = w < 260 ? 20 : 25;
       // Broken rock: facets that meet in sharp ridges, in two sizes, with grain on top.
       const crag = (px, py) => { const x = px * .82 + py * .57, y = py * .82 - px * .57, q = noise(x * .02 + 7, y * .02) * 22; return (1 - Math.abs(noise(x * .034 + q * .03, y * .03) * 2 - 1)) * 17 + (1 - Math.abs(noise(x * .085 + 20, y * .075 + q * .05) * 2 - 1)) * 8 + fbm(x * .16, y * .16, 3) * 6 + noise(x * .8, y * .8) * .9; };
       for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
         const x = i / k - PAD, y = j / k - PAD, at = j * W + i;
-        const qx = Math.abs(x - a) - a + radius, qy = Math.abs(y - h / 2) - h / 2 + radius;
+        const yy = y < h / 2 ? Math.min(h / 2, y - crown(x)) : y, qx = Math.abs(x - a) - a + radius, qy = Math.abs(yy - h / 2) - h / 2 + radius;
         const d = radius - Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) - Math.min(Math.max(qx, qy), 0);
         if (d < -11) { edge[at] = -9; continue; }
         const nx = x + shift, ny = y + shift * .7;
         // `wild` is 1 next to the bottom and the outer side, 0 next to the top and the thermometer.
         const ox = nx * .82 + ny * .57, oy = ny * .82 - nx * .57, near = Math.min(dir > 0 ? w - x : x, h - y), wild = smooth(-6, 20, Math.min(dir > 0 ? x : w - x, y) - near);
-        const calm = d - 1 - 7 * rim * smooth(.3, .8, noise(nx * .021 + 40, ny * .021)) - 3 * smooth(.52, .85, noise(nx * .06, ny * .06)) - 1.3 * noise(nx * .3, ny * .3);
+        const even = arch ? 1 - .8 * (1 - smooth(8, 34, yy)) : 1, calm = d - 1 - even * 7 * rim * smooth(.3, .8, noise(nx * .021 + 40, ny * .021)) - even * 3 * smooth(.52, .85, noise(nx * .06, ny * .06)) - 1.3 * noise(nx * .3, ny * .3);
         const torn = d + 4 - 13 * smooth(.2, .85, noise(ox * .026 + 40, oy * .026)) - 8 * noise(ox * .07, oy * .07) - 2.5 * noise(ox * .16, oy * .16) - 1.6 * noise(nx * .3, ny * .3);
         const e = Math.min(gone[at], calm + (torn - calm) * wild), raw = rock[at] = wild * (1 - smooth(-11, 9, near - band - (noise(ox * .045 + 80, oy * .045) - .5) * 20 - (noise(ox * .14 + 50, oy * .14) - .5) * 9));
         edge[at] = e;
@@ -141,7 +146,7 @@
     };
   }
 
-  const PAD = 22, VERSION = 'rock2';
+  const PAD = 22, VERSION = 'arch6';
   // The colour of the stone, and how much its stains take away
   // `rock` and `rust` colour the raw edges.
   const SAND = { face: [238, 221, 194], stain: [44, 52, 58], rock: [172, 142, 106], rust: [164, 94, 46] };

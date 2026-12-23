@@ -74,9 +74,9 @@ header { position: relative; z-index: 3; display: grid; grid-template-columns: 1
 /* Two lists, one pair of solid stone tablets. stone.js cuts the slab, the letters are carved with light and shadow. */
 .tablet { position: relative; min-width: 0; perspective: 1300px; }
 .slab {
-  --top: 22px; position: absolute; left: 0; right: 0; bottom: 8px; will-change: transform; transform-origin: 100% 60%;
+  --top: 46px; position: absolute; left: 0; right: 0; bottom: 8px; will-change: transform; transform-origin: 100% 60%;
   font-family: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif; font-stretch: normal;
-  border-radius: 12px;
+  border-radius: 50% 50% 12px 12px / 58px 58px 12px 12px; /* the arch in tablets.js */
   box-shadow: 0 26px 40px rgb(0 0 0 / .7), 0 0 calc(16px + var(--dread) * 34px) rgb(255 70 20 / calc(.08 + var(--dread) * .34));
 }
 #right .slab { transform-origin: 0 60%; }
@@ -358,7 +358,7 @@ body.window header { -webkit-app-region: drag; } body.window header button { -we
   #combo { margin-right: 48px; width: 86px; height: 40px; padding: 0 7px; }
   #combo b { font-size: 23px; } #combo time { font-size: 15px; }
   body.barred #combo { margin-right: 0; }
-  .slab { --top: 13px; }
+  .slab { --top: 26px; border-radius: 50% 50% 12px 12px / 33px 33px 12px 12px; }
   /* On a phone they fill the screen. */
   body:not(.window) dialog:not(#pair) { width: 100%; max-width: none; height: 100dvh; max-height: none; border: 0; border-radius: 0; padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom); }
   body:not(.window) dialog:not(#pair) .body { flex-grow: 1; }
@@ -391,7 +391,7 @@ body.window header { -webkit-app-region: drag; } body.window header button { -we
   body:not(.window) #settings nav svg, body:not(.window) #settings .credit { display: none; } body:not(.window) #settings footer { padding-block: 8px; }
 }
 /* Short windows drop the extras first, so nothing ever needs a scroll bar. */
-@media (max-height: 640px) { #past { font-size: 0; } #legend { display: none; } header { min-height: 60px; } #line { font-size: 24px; } #tube { margin-top: 60px; } .slab { --top: 8px; } }
+@media (max-height: 640px) { #past { font-size: 0; } #legend { display: none; } header { min-height: 60px; } #line { font-size: 24px; } #tube { margin-top: 60px; } .slab { --top: 8px; border-radius: 12px; } }
 @media (max-height: 520px) { #past { display: none; } }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation-duration: .01ms !important; animation-iteration-count: 1 !important; } }
 /* Without free space beside the column, the header makes room for the menu. */

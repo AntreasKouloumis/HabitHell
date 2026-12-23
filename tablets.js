@@ -55,7 +55,7 @@
       const w = s.slab.offsetWidth, h = s.slab.offsetHeight, size = w + 'x' + h;
       if (size === s.cut || !w) continue;
       s.cut = size; s.wide = w - 14; s.high = h - 14;
-      Stone.carve(s.stone, w, h, { dir: s.n ? 1 : -1, shift: s.n * 733, tone: s.n ? Stone.SAND : Stone.COOL }).then(() => s.slab.classList.remove('uncut'));
+      Stone.carve(s.stone, w, h, { dir: s.n ? 1 : -1, shift: s.n * 733, tone: s.n ? Stone.SAND : Stone.COOL, arch: parseFloat(getComputedStyle(s.slab).getPropertyValue('--top')) * .8, split: s.n ? 1 : .55 }).then(() => s.slab.classList.remove('uncut'));
     }
   }
 

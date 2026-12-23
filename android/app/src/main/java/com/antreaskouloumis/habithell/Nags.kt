@@ -86,7 +86,7 @@ object Nags {
         val day = Store.day(c) ?: return
         // On screen, the page shows it. Hours later it is no news.
         if (day.clean || Store.screens > 0 || now - until > LATE) return
-        show(c, COMBO_ID, "Your ${pays}x is gone.", "You had an hour. The next habit pays 1x again. Still open: ${day.open.size}.")
+        show(c, COMBO_ID, "Your ${pays}x is gone.", "You had a whole hour. A snail would have made it. The next habit pays 1x again. Still open: ${day.open.size}.")
     }
 
     fun clear(c: Context) = c.getSystemService(NotificationManager::class.java).run { cancel(NAG_ID); cancel(COMBO_ID) }
@@ -106,14 +106,14 @@ object Nags {
         val left = Day.left(now).toMinutes()
         val hours = (left + 30) / 60
         val open = if (n == 1) first else "$first and ${n - 1} more"
-        val streak = if (day.streak > 0) " ${day.streak} ${if (day.streak == 1) "day" else "days"} die with them." else ""
+        val streak = if (day.streak > 0) " Your ${day.streak} golden ${if (day.streak == 1) "day dies" else "days die"} at midnight." else ""
         return when {
-            now.hour < 9 && day.lost -> "Yesterday is gone forever now." to "Your streak is 0. $n open today. Try not to do it again."
-            now.hour < 11 -> "$n open. The clock is running." to "Start with ${first.replaceFirstChar { it.lowercase() }}. It will not get easier later."
-            left < 60 -> "$left minutes left." to "$open. This is the last warning.$streak"
-            now.hour == 12 -> "Half the day is gone." to "Still open: $open. Who do you think will do it?"
-            now.hour < 20 -> "$hours hours left. $n open." to "$open. Later is now."
-            else -> "$hours ${if (hours == 1L) "hour" else "hours"} left. $n open." to "$open. You are watching yourself not do it.$streak"
+            now.hour < 9 && day.lost -> "Yesterday is gone forever now." to "Your streak is 0. Your couch is so proud. $n open today."
+            now.hour < 11 -> "$n open. Zero shame." to "Start with ${first.replaceFirstChar { it.lowercase() }}. It will not do itself. It has met you."
+            left < 60 -> "$left minutes left." to "$open. Even your excuses have gone to bed.$streak"
+            now.hour == 12 -> "Half the day is gone. So is your dignity." to "Still open: $open. No, the elves are not coming."
+            now.hour < 20 -> "$hours hours left. $n open." to "$open. You said later. This is later, genius."
+            else -> "$hours ${if (hours == 1L) "hour" else "hours"} left. $n open." to "$open. The couch is winning, and it is not even trying.$streak"
         }
     }
 
