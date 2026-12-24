@@ -6,7 +6,7 @@
   let seen = -1e9;
   function see(e) {
     target.x = e.clientX / innerWidth * 2 - 1; target.y = 1 - e.clientY / innerHeight * 2;
-    seen = performance.now();
+    seen = performance.now(); Pace.wake(2500);
   }
   addEventListener('pointermove', see, { passive: true });
   addEventListener('pointerdown', see, { passive: true });
@@ -20,6 +20,8 @@
   root.Place = {
     forget,
     move(x, y, scale) { tx = x; ty = y; s = scale; },
+    // Whether #app stands still, without a shake or a zoom.
+    still: () => !tx && !ty && s === 1,
     of(el) {
       let p = known.get(el);
       if (!p) {

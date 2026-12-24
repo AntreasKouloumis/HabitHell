@@ -5,7 +5,9 @@
   const gl = canvas.getContext('webgl', { alpha: false, antialias: false });
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const CH = 232, CW = 150, COLON = 46, RANGE = 34;
-  let u = null, tex, shown = '', rows = [], TW = 0, TH = 0, scale = 1, slow = 0, beat = 0, owed = 0, laid = '', put = [];
+  let u = null, tex, shown = '', rows = [], TW = 0, TH = 0, scale = 1, beat = 0, owed = 0, laid = '', put = [];
+  const edges = new Float32Array(12), hides = new Float32Array(8);
+  let glass = 0;
   const cells = {};
 
   // ---- Distance field of one character ----
@@ -50,10 +52,8 @@
 
   const VERT = 'attribute vec2 a; void main(){ gl_Position = vec4(a, 0., 1.); }';
   const FRAG = `precision highp float;
-uniform sampler2D field; uniform vec2 res, text, center, look; uniform float zoom, t, dread, clean, beat;
-float hash(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x*p.y); }
-float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
-  return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y); }
+uniform sampler2D field; uniform vec2 res, text, center, look; uniform float zoom, t, dread, clean, beat, glass; uniform vec3 pane[4]; uniform vec4 hide[2];
+${Pace.NOISE}float hash(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x*p.y); }
 float fbm(vec2 p){ float v = 0., a = .5; for(int i=0;i<3;i++){ v += a*noise(p); p = p*2.03 + 17.; a *= .5; } return v; }
 const float DEEP = 74.;
 float flat2(vec2 p){
@@ -61,6 +61,12 @@ float flat2(vec2 p){
   return (.5 - texture2D(field, clamp(p/text + .5, .002, .998)).r)*${2 * RANGE}. + length(q); }
 void main(){
   vec2 px = gl_FragCoord.xy, uv = px/res;
+  // Nothing of the room shows through the stone, so what lies behind it is left out.
+  vec4 l = vec4(px - hide[0].xy, hide[0].zw - px), r = vec4(px - hide[1].xy, hide[1].zw - px);
+  if (min(min(l.x, l.y), min(l.z, l.w)) > 0. || min(min(r.x, r.y), min(r.z, r.w)) > 0.) { gl_FragColor = vec4(0., 0., 0., 1.); return; }
+  // Behind the pane of the year everything is blurred. The digits are a distance field, so a soft edge is all it takes.
+  vec3 q1 = vec3(px, 1.);
+  float under = glass > 0. ? clamp(min(min(dot(q1, pane[0]), dot(q1, pane[1])), min(dot(q1, pane[2]), dot(q1, pane[3]))) + .5, 0., 1.) : 0.;
   float asp = res.x/res.y;
   vec2 q = vec2(uv.x*asp, uv.y);
   float smoke = fbm(q*2.3 + vec2(t*.03, -t*.07) + fbm(q*3.1 - t*.04)*.9);
@@ -80,13 +86,16 @@ void main(){
   float d = flat2(p.xy), soft = zoom*.6;
   // The depth: the same shape again and again, further back and fainter, like a shadow.
   float shade = 0., jit = hash(px);
-  if (d > -1. && abs(p.y) < text.y*.5 + 50.) for (int i = 0; i < 12; i++) {
+  if (under > .99) {
+    vec3 b = ro + rd*(-.35*DEEP - ro.z)/rd.z;
+    shade = .5*smoothstep(glass*zoom, -glass*zoom, flat2(b.xy));
+  } else if (d > -1. && abs(p.y) < text.y*.5 + 50.) for (int i = 0; i < 12; i++) {
     float z = (float(i) + jit)/12.;
     vec3 b = ro + rd*(-z*DEEP - ro.z)/rd.z;
     shade = max(shade, smoothstep(1.5 + z*5., -1.5 - z*5., flat2(b.xy))*(1. - z)*(1. - z*.4));
   }
   col = mix(col, mix(vec3(.17, .022, .010)*(.6 + dread), vec3(.16, .08, .01), clean), shade*.94);
-  float on = clamp(.5 - d/soft, 0., 1.);
+  float on = mix(clamp(.5 - d/soft, 0., 1.), smoothstep(glass*zoom + .01, -glass*zoom, d), under);
   float up = clamp(p.y/(text.x > text.y ? ${CH}. : text.y) + .5, 0., 1.);
   vec3 cold = mix(vec3(.26, .10, .085), vec3(.12, .075, .08), up), hot = mix(vec3(.86, .15, .025), vec3(.36, .035, .015), up);
   vec3 face = mix(cold, hot, .30 + .70*dread)*(1. + beat*.45);
@@ -96,7 +105,9 @@ void main(){
   col = mix(col, face, on);
   col *= 1. - .45*pow(length((uv - .5)*vec2(1.15, 1.)), 2.);
   col = 1. - exp(-col*1.45);
-  gl_FragColor = vec4(pow(col, vec3(.88)) + (hash(px + fract(t)) - .5)/160., 1.);
+  col = pow(col, vec3(.88));
+  col = mix(col, max(mix(vec3(dot(col, vec3(.213, .715, .072))), col, 1.4), 0.), under);
+  gl_FragColor = vec4(col + (hash(px + fract(t)) - .5)/160., 1.);
 }`;
 
   if (gl) {
@@ -111,16 +122,17 @@ void main(){
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
       const a = gl.getAttribLocation(prog, 'a');
       gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
-      u = Object.fromEntries(['res', 'text', 'center', 'look', 'zoom', 't', 'dread', 'clean', 'beat'].map((k) => [k, gl.getUniformLocation(prog, k)]));
+      u = Object.fromEntries(['res', 'text', 'center', 'look', 'zoom', 't', 'dread', 'clean', 'beat', 'glass', 'pane', 'hide'].map((k) => [k, gl.getUniformLocation(prog, k)]));
       tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
       gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
       for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+      Pace.grain(gl, prog, 1);
       document.body.classList.add('deep');
     } else console.error('error: ' + errors.map((o) => gl.getShaderInfoLog(o)).join(' ') + gl.getProgramInfoLog(prog));
   }
 
   // Wide screens get one line, tall ones stack hours, minutes and seconds.
-  const tall = () => innerHeight > innerWidth * 1.15;
+  const tall = () => Pace.view.h > Pace.view.w * 1.15;
   function upload(text) {
     rows = tall() ? text.split(':') : [text];
     TW = Math.max(...rows.map((r) => [...r].reduce((n, c) => n + cell(c).w, 0))); TH = CH * rows.length;
@@ -150,9 +162,32 @@ void main(){
   addEventListener('resize', size); size();
   if (u) setTimeout(ahead, 1200);
 
+  Pace.onslow((share) => { scale = share; size(); });
+
+  // Where the tilted pane of the year is on screen, as four lines around it. The same numbers as its transform in app.js.
+  const past = document.getElementById('past'), app = document.getElementById('app');
+  let box = null;
+  const forget = () => { box = null; };
+  addEventListener('resize', forget); new ResizeObserver(forget).observe(past);
+  function pane(rx, ry) {
+    if (!box) box = { w: past.offsetWidth, h: past.offsetHeight, x: app.offsetLeft + past.offsetLeft + past.offsetWidth / 2, y: app.offsetTop + past.offsetTop + past.offsetHeight };
+    glass = box.h ? 24 * scale : 0;
+    if (!glass) return;
+    const a = rx * Math.PI / 180, b = ry * Math.PI / 180;
+    const at = [[-1, 0], [1, 0], [1, 1], [-1, 1]].map(([i, j]) => {
+      const x = i * box.w / 2, y = -j * box.h, z = -x * Math.sin(b), deep = y * Math.sin(a) + z * Math.cos(a), near = 1100 / (1100 - deep);
+      return [(box.x + x * Math.cos(b) * near) * scale, (Pace.view.h - box.y - (y * Math.cos(a) - z * Math.sin(a)) * near) * scale];
+    });
+    at.forEach(([x, y], i) => {
+      const [x2, y2] = at[(i + 1) % 4], long = Math.hypot(x2 - x, y2 - y) || 1, nx = (y - y2) / long, ny = (x2 - x) / long;
+      edges.set([nx, ny, -(nx * x + ny * y)], i * 3);
+    });
+  }
+
   root.Back = {
     beat(n) { beat = Math.max(beat, n); },
-    draw(time, dt, text, look, dread, clean) {
+    // `tilt` is how the pane of the year leans, `stones` the parts of the screen that are solid stone.
+    draw(time, dt, text, look, dread, clean, tilt, stones) {
       if (!u) return;
       beat *= Math.exp(-5 * dt);
       // The room is slow and soft, so 30 frames a second is plenty and halves the work.
@@ -160,8 +195,6 @@ void main(){
       if (owed < .03) return;
       owed = 0;
       if (text !== shown) { upload(text); shown = text; }
-      slow = dt > .026 ? slow + 1 : Math.max(0, slow - 2);
-      if (slow > 60 && scale > .6) { scale *= .75; slow = 0; size(); upload(text); shown = text; }
       const W = canvas.width, H = canvas.height;
       const zoom = Math.max(TW / (W * (tall() ? 1.02 : .97)), TH / (H * (tall() ? 1 : .62)));
       gl.uniform2f(u.res, W, H); gl.uniform2f(u.text, TW, TH);
@@ -170,6 +203,9 @@ void main(){
       gl.uniform1f(u.zoom, zoom * (1 - beat * .025));
       gl.uniform1f(u.t, time / 1000 * (calm.matches ? .2 : 1) % 900);
       gl.uniform1f(u.dread, dread); gl.uniform1f(u.clean, clean); gl.uniform1f(u.beat, beat);
+      pane(...tilt); hides.fill(0);
+      stones.forEach((r, i) => hides.set([r.left * scale, H - r.bottom * scale, r.right * scale, H - r.top * scale], i * 4));
+      gl.uniform1f(u.glass, glass); gl.uniform3fv(u.pane, edges); gl.uniform4fv(u.hide, hides);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     },
   };

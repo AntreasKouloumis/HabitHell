@@ -4,19 +4,21 @@
   let g = canvas.getContext('2d');
   const app = document.getElementById('app'), haloSpot = document.getElementById('haloSpot');
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
-  let W, H, parts = [], dread = 0, clean = false, shake = 0, frozenUntil = 0, last = 0;
+  let W, H, parts = [], dread = 0, clean = false, shake = 0, frozenUntil = 0, fine = Pace.phone ? 1.5 : 2;
+  const finest = fine;
   let zoom = 0, zoomV = 0, moved = false, lit = 0, litTo = 0, crownKick = 0;
   const hero = { spin: 0, extra: 0, size: 1, v: 0 };
   const TAU = Math.PI * 2;
   const rnd = (a, b) => a + Math.random() * (b - a);
 
   function size() {
-    const r = Math.min(devicePixelRatio || 1, 2);
+    const r = Math.min(devicePixelRatio || 1, fine);
     W = innerWidth; H = innerHeight;
     canvas.width = W * r; canvas.height = H * r;
     g.setTransform(r, 0, 0, r, 0, 0);
   }
   addEventListener('resize', size); size();
+  Pace.onslow((share) => { fine = Math.max(1, finest * share); size(); });
 
   // Soft light, drawn once and reused.
   function sprite(stops) {
@@ -76,6 +78,20 @@
     g.globalAlpha = 1;
   }
 
+  // The two halos that are always there turn slowly, so each keeps its picture until it turned enough to see.
+  function still(kept, x, y, r, tilt, spin, roll, o) {
+    const ratio = Math.min(devicePixelRatio || 1, 2), now = [r / 12, tilt, spin, roll, o.part * 8], half = Math.ceil(r + o.thick * 3);
+    if (!kept.at || now.some((v, i) => Math.abs(v - kept.at[i]) > .02) || (o.part >= 1) !== kept.full) {
+      const c = kept.c = kept.c || document.createElement('canvas'), screen = g, wide = Math.ceil(half * 2 * ratio);
+      if (Math.min(c.width, c.height) < wide) c.width = c.height = Math.ceil(wide * 1.1);
+      g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); g.setTransform(ratio, 0, 0, ratio, 0, 0);
+      halo(half, half, r, tilt, spin, roll, o);
+      g = screen; Object.assign(kept, { at: now, full: o.part >= 1, half, wide: half * 2 * ratio });
+    }
+    g.drawImage(kept.c, 0, 0, kept.wide, kept.wide, x - kept.half, y - kept.half, kept.half * 2, kept.half * 2);
+  }
+  const crown = {}, purse = {};
+
   // Flying halos come from a film strip, because drawing each one from scratch is slow.
   const FILM = 24, CELL = 112, film = document.createElement('canvas');
   film.width = FILM * CELL; film.height = CELL;
@@ -105,7 +121,7 @@
     g.save(); g.translate(x, y); g.rotate(roll); g.drawImage(film, i * CELL, 0, CELL, CELL, -size / 2, -size / 2, size, size); g.restore();
   }
 
-  const add = (p) => parts.push(Object.assign({ age: 0, vx: 0, vy: 0 }, p));
+  const add = (p) => { if (p.kind !== 'ember') Pace.wake(400); parts.push(Object.assign({ age: 0, vx: 0, vy: 0 }, p)); };
 
   function burst(x, y, n, colors, power = 1) {
     if (calm.matches) n = Math.min(n, 10);
@@ -128,7 +144,7 @@
 
   // The number with its glow, in each of its three colours. Blurring it again in every frame is slow.
   function words(text, size) {
-    const r = Math.min(devicePixelRatio || 1, 2), font = `700 ${size}px Bahnschrift, "Roboto Condensed", sans-serif-condensed, sans-serif`;
+    const r = Math.min(devicePixelRatio || 1, fine), font = `700 ${size}px Bahnschrift, "Roboto Condensed", sans-serif-condensed, sans-serif`;
     g.font = font;
     const wide = g.measureText(text).width + 80, high = size * 2 + 80;
     return { wide, high, words: ['#ffffff', '#ffe3a0', '#ffb14a'].map((color, i) => {
@@ -199,9 +215,7 @@
     g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
   }
 
-  function frame(t) {
-    requestAnimationFrame(frame);
-    const dt = Math.min(.04, (t - last) / 1000 || 0); last = t;
+  function draw(t, dt) {
     if (t < frozenUntil) return;
     if (!calm.matches && Math.random() < dt * (clean ? 9 : 3 + dread * 34)) {
       add({ kind: 'ember', x: rnd(0, W), y: clean ? rnd(0, H) : H + 8, vx: rnd(-20, 20), vy: rnd(-40, -170) * (.4 + dread), life: rnd(3, 6), size: rnd(3, 9), holy: clean });
@@ -214,12 +228,13 @@
     const bob = calm.matches ? 0 : Math.sin(t / 900) * 3;
     // A full-screen scene covers the app, so its own halos stay behind it.
     const covered = app.inert;
-    if (!covered) halo(top.x, top.y - top.r * .55 + bob - crownKick * 12, top.r * (1.02 + crownKick * .25), 1.27 + root.Gaze.look.y * .16, root.Gaze.look.x * .5, Math.sin(t / 1300) * .03,
+    if (!covered) still(crown, top.x, top.y - top.r * .55 + bob - crownKick * 12, top.r * (1.02 + crownKick * .25), 1.27 + root.Gaze.look.y * .16, root.Gaze.look.x * .5, Math.sin(t / 1300) * .03,
       { thick: Math.max(6, top.r * .125), part: litTo >= 1 ? 1 : lit < .004 ? 0 : lit * .98, steps: 44 });
 
     const landed = [], now = parts;
     parts = [];
     for (const p of now) {
+      if (p.kind !== 'ember') Pace.wake(100);
       p.age += dt;
       if (p.age < 0) { parts.push(p); continue; }
       if (p.age >= p.life) { if (p.land) landed.push(p.land); continue; }
@@ -229,11 +244,12 @@
     const spot = Place.of(haloSpot);
     hero.extra *= Math.exp(-2.2 * dt); hero.spin += (calm.matches ? 0 : .9 + hero.extra) * dt;
     hero.v += ((1 - hero.size) * 260 - hero.v * 11) * dt; hero.size += hero.v * dt;
-    if (!covered) halo(spot.left + spot.width / 2, spot.top + spot.height / 2, 18 * Math.max(.4, hero.size), 1.05 + Math.sin(hero.spin) * .3, Math.cos(hero.spin) * .6, -.15, { thick: 5 });
+    if (!covered) still(purse, spot.left + spot.width / 2, spot.top + spot.height / 2, 18 * Math.max(.4, hero.size), 1.05 + Math.sin(hero.spin) * .3, Math.cos(hero.spin) * .6, -.15, { thick: 5, part: 1 });
     landed.forEach((f) => f());
 
     zoomV += (-zoom * 320 - zoomV * 15) * dt; zoom += zoomV * dt;
     shake *= Math.exp(-8 * dt);
+    if (shake > .3 || Math.abs(zoomV) > .05) Pace.wake(100);
     if (shake > .3 || Math.abs(zoom) > .0005 || Math.abs(zoomV) > .005) {
       const s = shake > .3 ? shake : 0;
       const x = rnd(-s, s), y = rnd(-s, s);
@@ -243,8 +259,7 @@
   }
 
   root.Fx = {
-    start() { requestAnimationFrame(frame); },
-    burst, fly, fireball, rings,
+    draw, burst, fly, fireball, rings,
     crown(p) { if (p > litTo) crownKick = 1; litTo = p; },
     // Flames lick up from an element for a while, also when it moves.
     burn(el, ms) {

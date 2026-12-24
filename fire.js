@@ -6,16 +6,13 @@
   const gl = canvas.getContext('webgl', { premultipliedAlpha: true, alpha: true });
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const tube = document.getElementById('tube');
-  let u = null, dpr = 1, quality = 1.25, slow = 0, beat = 0, owed = 1;
+  let u = null, dpr = 1, quality = 1.25, beat = 0, owed = 1;
   const s = { fill: 0, flare: 0, slosh: 0, H: 400, R: 50, steps: 1 };
   const low = () => s.R * 2 + 6;
 
   const VERT = 'attribute vec2 a; void main(){ gl_Position = vec4(a, 0., 1.); }';
   const NOISE = `precision highp float;
-float hash(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x*p.y); }
-float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
-  return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y); }
-float fbm(vec2 p){ float v = 0., a = .5; for(int i=0;i<4;i++){ v += a*noise(p); p = p*2.03 + 17.; a *= .5; } return v; }
+${Pace.NOISE}float fbm(vec2 p){ float v = 0., a = .5; for(int i=0;i<4;i++){ v += a*noise(p); p = p*2.03 + 17.; a *= .5; } return v; }
 vec3 burn(float x){ x = max(x, 0.); return vec3(1.75, .27, .03)*x + vec3(.9, .62, .07)*x*x*x + vec3(0., .12, .22)*pow(x, 6.); }
 `;
   const FRAG = NOISE + `uniform vec2 size, look; uniform float dpr, t, fill, heat, slosh, H, R, steps, clean, beat;
@@ -136,6 +133,7 @@ void main(){
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     const a = gl.getAttribLocation(prog, 'a');
     gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
+    Pace.grain(gl, prog, 0);
     return Object.fromEntries(names.map((k) => [k, gl.getUniformLocation(prog, k)]));
   }
   if (gl) u = program(gl, FRAG, ['size', 'look', 'dpr', 't', 'fill', 'heat', 'slosh', 'H', 'R', 'steps', 'clean', 'beat']);
@@ -157,6 +155,7 @@ void main(){
     canvas.width = w * dpr; canvas.height = h * dpr;
     if (u) { gl.viewport(0, 0, canvas.width, canvas.height); gl.uniform2f(u.size, w, h); gl.uniform1f(u.dpr, dpr); gl.uniform1f(u.H, s.H); gl.uniform1f(u.R, s.R); }
   }
+  Pace.onslow((share) => { quality = 1.25 * share; size(); });
   new ResizeObserver(size).observe(tube);
   size();
 
@@ -179,8 +178,6 @@ void main(){
       s.fill = Math.max(0, Math.min(1, fill));
       s.flare *= Math.exp(-1.6 * dt); s.slosh *= Math.exp(-2 * dt); beat *= Math.exp(-5 * dt);
       if (!u) return;
-      slow = dt > .024 ? slow + 1 : Math.max(0, slow - 2);
-      if (slow > 90 && quality > .7) { quality *= .75; slow = 0; size(); owed = 1; }
       // Screens with 120 frames a second get every other one. Fire looks the same and takes half the work.
       owed += dt;
       if (owed < .0125) return;

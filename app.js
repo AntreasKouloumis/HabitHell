@@ -46,8 +46,14 @@
   const rows = new Map(), heads = new Map();
   let dread = 0, dreadSet = '', wasFill = '', wasPercent = '';
   let layout = '', clockText = '', lastBeat = 0, holy = 0;
-  // One layout for all of them, however many start again.
-  const replayAll = (list, name) => { list.forEach((el) => el.classList.remove(name)); void list[0].offsetWidth; list.forEach((el) => el.classList.add(name)); };
+  // An animation that already ran starts again one frame later. Forcing that at once would lay out the page in the middle of a tick.
+  const replayAll = (list, name) => {
+    const again = list.filter((el) => el.classList.contains(name));
+    for (const el of list) if (!again.includes(el)) el.classList.add(name);
+    if (!again.length) return;
+    for (const el of again) el.classList.remove(name);
+    requestAnimationFrame(() => { void getComputedStyle(again[0]).animationName; again.forEach((el) => el.classList.add(name)); });
+  };
   const replay = (el, name) => replayAll([el], name);
   const write = (el, text) => { if (el.textContent !== String(text)) el.textContent = text; };
   // Words slam in one after the other.
@@ -224,7 +230,7 @@
     // Setting it styles the whole page again, even when the number stays the same.
     if (dreadSet !== d.toFixed(2)) document.documentElement.style.setProperty('--dread', dreadSet = d.toFixed(2));
     document.body.classList.toggle('clean', clean);
-    Fx.mood(d, clean);
+    Fx.mood(d, clean); Tablets.mood(d, clean);
     Sound.mood(sceneOpen ? 0 : d, !sceneOpen && d > 0 && L.msLeft(now()) < 36e5, sceneOpen ? 0 : L.progress(state, today()));
   }
 
@@ -896,8 +902,10 @@
   }
   Sound.onbeat = beat;
   function second() {
+    // Nobody sees a hidden page. It draws everything again when it shows.
+    if (document.hidden) return;
     // A lost day waits until you are there to see it.
-    if (!sceneOpen && !document.hidden) rollDay();
+    if (!sceneOpen) rollDay();
     const s = Math.floor(L.msLeft(now()) / 1000), p = (n) => String(n).padStart(2, '0');
     const text = `${p(Math.floor(s / 3600))}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}`;
     if (text !== lastTick) {
@@ -913,9 +921,14 @@
   setInterval(second, 100);
 
   let prev = 0;
-  (function spring(t) {
+  const settings = $('settings');
+  function spring(t) {
     requestAnimationFrame(spring);
-    const dt = Math.min(.033, (t - prev) / 1000 || 0); prev = t;
+    if (!Pace.due(t)) return;
+    const dt = Math.min(.05, (t - prev) / 1000 || 0); prev = t;
+    // On a phone the settings cover the whole screen, and so does a scene everywhere. What lies behind them rests.
+    if (settings.open && !away && Pace.view.w < 760) return;
+    if (sceneOpen) { Fx.draw(t, dt); return; }
     shown.v += ((shown.target - shown.fill) * 190 - shown.v * 13) * dt;
     shown.fill += shown.v * dt;
     const fill = `scaleY(${Math.max(0, Math.min(1, shown.fill)).toFixed(4)})`;
@@ -923,14 +936,15 @@
     const d = dread, saved = document.body.classList.contains('clean') ? 1 : 0;
     holy += (saved - holy) * (1 - Math.exp(-1.6 * dt));
     Gaze.draw(t, dt);
-    Back.draw(t, dt, clockText || '00:00:00', Gaze.look, d, holy);
+    Back.draw(t, dt, clockText || '00:00:00', Gaze.look, d, holy, [9 + Gaze.look.y * 9, Gaze.look.x * 5], Tablets.solid());
     Fire.draw(t, dt, shown.fill, Gaze.look, holy);
     Tablets.draw(dt, Gaze.look);
     // The year lies at your feet and looks up at the pointer.
     $('past').style.transform = `perspective(1100px) rotateX(${(9 + Gaze.look.y * 9).toFixed(2)}deg) rotateY(${(Gaze.look.x * 5).toFixed(2)}deg)`;
     const level = `translateY(${-Fire.level().toFixed(1)}px)`;
     if (level !== wasPercent) $('percent').style.transform = wasPercent = level;
-  })(0);
+    Fx.draw(t, dt);
+  }
 
   document.addEventListener('visibilitychange', () => {
     cancel(); Sound.sleep(document.hidden);
@@ -938,7 +952,7 @@
     if (document.hidden) return;
     shownAt = Date.now();
     if (sync) sync.hurry();
-    if (!lab && !sceneOpen) { state = load(); drawAll(); rollDay(); }
+    if (!lab && !sceneOpen) { state = load(); drawAll(); rollDay(); second(); }
   });
   addEventListener('storage', (e) => { if (e.key === KEY && e.newValue) absorb(load()); });
   addEventListener('pointerdown', () => Sound.start(), { once: true });
@@ -946,5 +960,5 @@
   if (phone) Sound.start();
 
   if (today() < state.lastSeen) state.lastSeen = today();
-  save(); drawAll(); second(); Fx.start();
+  save(); drawAll(); second(); requestAnimationFrame(spring);
 })();

@@ -69,6 +69,7 @@ Open `index.html` in a browser. There is nothing to install or build. Turn your 
 | `shatter.js` | Cracks a tablet, breaks it into shards and puts it back together |
 | `tablets.js` | The two stone tablets and the order of the habits on them |
 | `fx.js` | 3D halos, fireballs, sparks, rays, shake and flash |
+| `pace.js` | How often and how finely the page is drawn, so a mid-range phone stays smooth |
 | `gaze.js` | Where the pointer is, for everything that follows it |
 | `words.js` | The lines it says to you, which **Quotes** in the settings can change |
 | `sync.js` | The encrypted link between the PC and the phone |

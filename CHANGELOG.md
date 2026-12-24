@@ -8,6 +8,7 @@
 - The bubble gives way under a press, springs to the side, can be thrown and snaps into the cross with a buzz. The panel slides up faster.
 - The cross that turns the bubble off starts small, grows and leans toward the bubble as it comes closer, and heats up when it holds it. Let go and it swallows the bubble and bursts into sparks. The thin line around it is gone.
 - The page runs much smoother on phones and opens almost at once after the first time, because the stone is cut in the background and kept.
+- The page needs about half the work while it is open, which keeps mid-range phones smooth and cooler. The light on the stone and the blur behind the year no longer have to be blended again in every frame, a phone draws 30 frames a second while nobody touches it, and nothing is drawn behind the settings.
 - The stone is thicker, with visible sides and chunks knocked out of its edges.
 - Bronze ornaments divide the habits.
 - The Windows app no longer shows an icon on the taskbar, only the one beside the clock.
