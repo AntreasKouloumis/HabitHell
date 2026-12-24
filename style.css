@@ -74,16 +74,17 @@ header { position: relative; z-index: 3; display: grid; grid-template-columns: 1
 /* Two lists, one pair of solid stone tablets. stone.js cuts the slab, the letters are carved with light and shadow. */
 .tablet { position: relative; min-width: 0; perspective: 1300px; }
 .slab {
-  --top: 46px; position: absolute; left: 0; right: 0; bottom: 8px; will-change: transform; transform-origin: 100% 60%;
+  --top: 46px; position: absolute; left: 0; right: 0; bottom: 14px; will-change: transform; transform-origin: 100% 60%;
   font-family: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif; font-stretch: normal;
   border-radius: 50% 50% 12px 12px / 58px 58px 12px 12px; /* the arch in tablets.js */
-  box-shadow: 0 26px 40px rgb(0 0 0 / .7), 0 0 calc(16px + var(--dread) * 34px) rgb(255 70 20 / calc(.08 + var(--dread) * .34));
 }
+/* The shadow and the glow start well behind the stone, so their own straight edge never shows past its broken outline. */
+.slab::before { content: ""; position: absolute; inset: 24px; border-radius: inherit; box-shadow: 0 26px 40px 20px rgb(0 0 0 / .7), 0 0 calc(16px + var(--dread) * 34px) 20px rgb(255 70 20 / calc(.08 + var(--dread) * .34)); }
 #right .slab { transform-origin: 0 60%; }
-.clean .slab { box-shadow: 0 26px 40px rgb(0 0 0 / .6), 0 0 52px rgb(255 180 70 / .6); }
+.clean .slab::before { box-shadow: 0 26px 40px 20px rgb(0 0 0 / .6), 0 0 52px 20px rgb(255 180 70 / .6); }
 /* Nothing shows before its stone is cut, and then it comes up softly. */
 .slab { transition: opacity .18s; } .uncut { opacity: 0; }
-.stone { position: absolute; left: -22px; top: -22px; width: calc(100% + 44px); height: calc(100% + 44px); pointer-events: none; } /* PAD in stone.js */
+.stone { position: absolute; left: -40px; top: -40px; width: calc(100% + 80px); height: calc(100% + 80px); pointer-events: none; } /* PAD in stone.js */
 /* Firelight from below and a lamp that follows the pointer. */
 .light {
   position: absolute; inset: 7px; overflow: hidden; border-radius: inherit; mix-blend-mode: soft-light;
@@ -98,20 +99,21 @@ header { position: relative; z-index: 3; display: grid; grid-template-columns: 1
 /* Dark letters cut into pale stone: a shadow on the upper edge, light on the lower one. */
 .head, .row { position: absolute; left: 0; top: 0; width: 100%; display: flex; align-items: center; justify-content: center; gap: .4em; padding: 0 54px; border: 0; background: none; line-height: 1.02; text-align: center; font-weight: 700; color: #120502; text-shadow: 0 1.3px 0 rgb(255 236 205 / .55); }
 /* A category is a heading in small capitals on a Bordeaux band that is wrapped around the stone. Its little halos, one per task, sit centred over the scores. */
-.head { --gap: 9%; padding-inline: 67px; font-size: clamp(14px, calc(var(--unit) * .44), 21px); font-variant-caps: small-caps; letter-spacing: .05em; color: #fbeadb; text-shadow: 0 1px 2px rgb(20 0 4 / .8); }
+.head { --gap: 9%; --wrap: -9px; --inner: 0px; --outer: 0px; padding-inline: 67px; font-size: clamp(14px, calc(var(--unit) * .44), 21px); font-variant-caps: small-caps; letter-spacing: .05em; color: #fbeadb; text-shadow: 0 1px 2px rgb(20 0 4 / .8); }
 .head span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; }
 /* The band turns dark where it bends around the edges. shatter.js draws the same band on the shards. */
 .head::before {
-  content: ""; position: absolute; z-index: -1; inset: var(--gap) var(--over); --over: -9px;
+  content: ""; position: absolute; z-index: -1; inset: var(--gap) calc(var(--wrap) + var(--inner)) var(--gap) calc(var(--wrap) + var(--outer));
   background: linear-gradient(90deg, rgb(20 0 5 / .75), transparent 7% 93%, rgb(20 0 5 / .75)), linear-gradient(#a3314a, #861a2c 7%, #641020 60%, #430713 94%, #2a040b);
   box-shadow: 0 3px 5px rgb(30 8 0 / .55);
 }
 /* The part that runs back along the side of the stone, which shows on the outer side of each tablet. */
 .head::after {
-  content: ""; position: absolute; z-index: -1; top: var(--gap); bottom: var(--gap); right: calc(100% + 9px); width: 17px; transform-origin: 100% 0; transform: skewY(-39deg);
+  content: ""; position: absolute; z-index: -1; top: var(--gap); bottom: var(--gap); right: calc(100% - var(--wrap) - var(--outer)); width: 27px; transform-origin: 100% 0; transform: skewY(-28deg);
   background: linear-gradient(90deg, rgb(8 0 2 / .7), rgb(8 0 2 / .25)), linear-gradient(#5c1020, #3a0610);
 }
-#right .head::after { right: auto; left: calc(100% + 9px); transform-origin: 0 0; transform: skewY(39deg) scaleX(1); }
+#right .head::before { left: calc(var(--wrap) + var(--inner)); right: calc(var(--wrap) + var(--outer)); }
+#right .head::after { right: auto; left: calc(100% - var(--wrap) - var(--outer)); transform-origin: 0 0; transform: skewY(28deg) scaleX(1); }
 .head::before, .head::after { transition: filter .6s; }
 /* A finished category has done its work, so its band loses its colour. */
 .head.cleared { color: #c9c2bf; } .head.cleared::before, .head.cleared::after { filter: grayscale(1) brightness(1.25); }
@@ -125,7 +127,9 @@ header { position: relative; z-index: 3; display: grid; grid-template-columns: 1
 .ruled { --low: calc(var(--unit) * .19); padding-bottom: var(--low); }
 .ruled::after { content: ""; position: absolute; left: 54px; right: 54px; bottom: 0; height: calc(var(--unit) * .23); background: var(--rule) center / contain no-repeat; }
 /* Raw rock runs along the bottom and the outer side of each tablet, so the light and the scores stay clear of it. */
-#left .light { inset: 7px 7px 28px 26px; } #right .light { inset: 7px 26px 28px 7px; }
+/* It fades out there, or its lower corner shows as a sharp line. */
+#left .light { --rock: 270deg; inset: 7px 7px 12px 10px; } #right .light { --rock: 90deg; inset: 7px 10px 12px 7px; }
+.light { mask: linear-gradient(#000 calc(100% - 40px), transparent), linear-gradient(var(--rock), #000 calc(100% - 36px), transparent); mask-composite: intersect; }
 @media (min-width: 760px) {
   #right .list { --edge: 32px; } #right .head { padding-right: 82px; }
   /* Room for the ring around the score, so a long name breaks before it. */
@@ -351,8 +355,8 @@ body.window header { -webkit-app-region: drag; } body.window header button { -we
   #percent { font-size: 17px; }
   #arena { grid-template-columns: minmax(0, 1fr) 74px minmax(0, 1fr); column-gap: 3px; }
   /* The stones run a little past the edge of the screen, which leaves more room for the words. */
-  #arena { margin-inline: -20px; } #past { margin-inline: -2px; }
-  #left .list { left: 21px; } #right .list { right: 21px; }
+  #arena { margin-inline: -10px; } #past { margin-inline: -2px; }
+  #left .list { left: 11px; } #right .list { right: 11px; }
   #tube { margin-top: 56px; }
   #gear { right: 5px; }
   #combo { margin-right: 48px; width: 86px; height: 40px; padding: 0 7px; }
@@ -379,7 +383,7 @@ body.window header { -webkit-app-region: drag; } body.window header button { -we
   .head small { width: 40px; margin-right: -20px; } .head small i { width: 9.5px; height: 8px; background-size: 13px 13px; }
   #streak { font-size: 56px; } #streak.long { font-size: 40px; } #streakLabel { font-size: 15px; margin-top: 3px; }
   .row { padding-inline: 7px 33px; gap: 5px; } .ruled::after { left: 7px; right: 33px; }
-  .head::before { --over: -5px; } .head::after { right: calc(100% + 5px); } #right .head::after { left: calc(100% + 5px); }
+  .head { --wrap: -5px; }
   .head { --gap: 17%; letter-spacing: .02em; padding-inline: 6px 42px; font-size: clamp(12px, calc(var(--unit) * .3), 14px); }
   .row { font-size: clamp(12px, calc(var(--unit) * .32), 15px); }
   #past { padding: 12px 12px 11px; gap: 5px 6px; } .stat { font-size: 13px; } .stat b { font-size: 21px; } .stat s { margin: 0; font-size: 16px; } #dayDate { font-size: 18px; } #legend { display: none; }

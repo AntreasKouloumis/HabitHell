@@ -20,14 +20,14 @@
 - The quill is gone from the tablets, so the habits use their full height.
 - The year is a pane of dark glass now, so only the tablets are stone.
 - Category names stand in light letters on Bordeaux bands that are wrapped around the tablets. The band of a finished category turns gray.
-- The tablets are pale limestone, the left one cooler than the right one. Raw, broken rock runs along their lower and outer edges, their tops are rounded, and a crack runs down each one, the longer on the right, beside a smooth panel for the words. A rim light runs along the top and along the side next to the thermometer.
+- The tablets are pale limestone, the left one cooler than the right one. They get a little wider towards the bottom, their thick, darker sides show along the lower and outer edges, and their tops are rounded. A rim light runs along the top and along the side next to the thermometer.
 - A day without a finished habit says 0% and its halo is dark. The fire in the vial keeps its low level.
 - The halo above the vial starts its fill with a clean piece of gold. The dark ring covered both ends of it.
 - The connection setting shows the other device by its name, with a button to unpair it, like in LaunchWick. On the PC it also has the same rows for a new phone and for the relay.
 - Ticks from the PC reach the phone again after it slept or changed networks. Both sides now notice a dead connection within seconds of the screen turning on or a change being made.
 - The field you type in stays in view in the settings when the keyboard of a phone opens.
 - Each quote on the Quotes page has a field for words like gym or train. It then shows only while a habit with one of these words is open.
-- All quotes are new: short, funny and insulting, with lines of their own for each kind of default habit. The messages after a tick and the reminders on Android match them.
+- All quotes are new: short, half of them dares from a coach in your corner, half of them funny insults, with lines of their own for each kind of default habit. The messages after a tick and the reminders on Android match them. From 24 to 26 December the app also wishes you a Merry Christmas, in its own way.
 - The year says "9 days left" after the number of golden days, because the 9 counts the days left in the year.
 - The multiplier stays at 5x for as long as you finish another habit within the hour. Before, it started over after the 5x.
 - The multiplier bar shows again after you undo a habit and finish it once more. An undo resets the multiplier, and every finished habit starts a new hour.

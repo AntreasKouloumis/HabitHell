@@ -32,12 +32,14 @@
     }
     // Both tablets always have the same height, however the tasks are split.
     const phone = innerWidth < 760, top = parseFloat(getComputedStyle(sides[0].slab).getPropertyValue('--top')), foot = phone ? 22 : 34;
-    const room = $('left').clientHeight - 8 - top - foot, tall = Math.min(room, (phone ? 50 : 54) * Math.max(3, ...sides.map((s) => s.sum)));
+    const room = $('left').clientHeight - 14 - top - foot, tall = Math.min(room, (phone ? 50 : 54) * Math.max(3, ...sides.map((s) => s.sum)));
     for (const s of sides) {
       const unit = Math.min(tall / Math.max(1, s.sum), phone ? 58 : 66);
       let y = 0;
       for (const [i, part] of s.plan) { i.ty = y; i.th = part * unit; y += i.th; }
-      s.slab.style.height = (top + tall + foot).toFixed(1) + 'px';
+      // The stone gets a little wider towards the bottom, and the bands follow it.
+      s.top = top; s.tall = top + tall + foot; s.taper = phone ? { inner: [3, 1], outer: [6, 10] } : { inner: [9, 3], outer: [13, 5] };
+      s.slab.style.height = s.tall.toFixed(1) + 'px';
       s.slab.style.setProperty('--unit', unit.toFixed(1) + 'px');
     }
     // A name that is too long for its ribbon gets smaller letters.
@@ -55,7 +57,7 @@
       const w = s.slab.offsetWidth, h = s.slab.offsetHeight, size = w + 'x' + h;
       if (size === s.cut || !w) continue;
       s.cut = size; s.wide = w - 14; s.high = h - 14;
-      Stone.carve(s.stone, w, h, { dir: s.n ? 1 : -1, shift: s.n * 733, tone: s.n ? Stone.SAND : Stone.COOL, arch: parseFloat(getComputedStyle(s.slab).getPropertyValue('--top')) * .8, split: s.n ? 1 : .55 }).then(() => s.slab.classList.remove('uncut'));
+      Stone.carve(s.stone, w, h, { dir: s.n ? 1 : -1, shift: s.n * 733, tone: s.n ? Stone.SAND : Stone.COOL, arch: parseFloat(getComputedStyle(s.slab).getPropertyValue('--top')) * .8, ...s.taper }).then(() => s.slab.classList.remove('uncut'));
     }
   }
 
@@ -99,6 +101,7 @@
         if (Math.abs(i.ty - i.y) + Math.abs(i.th - i.h) > .15) settled = false; else { i.y = i.ty; i.h = i.th; }
         i.el.style.transform = `translateY(${i.y.toFixed(2)}px)`; const high = i.h.toFixed(2) + 'px';
         if (i.high !== high) i.el.style.height = i.high = high;
+        if (i.el.matches('.head')) for (const [side, [top, foot]] of Object.entries(s.taper)) i.el.style.setProperty('--' + side, (top - (top + foot) * (s.top + i.y + i.h / 2) / s.tall).toFixed(1) + 'px');
       }
     },
   };

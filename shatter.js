@@ -1,7 +1,7 @@
 // Light breaks through the cracks of an element, it bursts into shards, they hang in the air and lock back together.
 (function (root) {
   const rnd = (a, b) => a + Math.random() * (b - a);
-  const PAD = 24, TIME = 3500, BREAK = .37, BACK = .88;
+  const PAD = 42, TIME = 3500, BREAK = .37, BACK = .88;
 
   // Voronoi cells: cut the full rectangle once per neighbour, along the middle between the two points.
   function cells(w, h, across, down) {
@@ -78,11 +78,11 @@
     }
     // The same band as .head::before and .head::after in style.css
     for (const e of flat.querySelectorAll('.head')) {
-      const b = at(e.getBoundingClientRect()), over = -parseFloat(getComputedStyle(e, '::before').left), x = b.x - over, w = b.w + over * 2, gap = parseFloat(getComputedStyle(e).getPropertyValue('--gap')) / 100, y = b.y + b.h * gap, high = b.h * (1 - gap * 2);
+      const b = at(e.getBoundingClientRect()), band = getComputedStyle(e, '::before'), x = b.x + parseFloat(band.left), w = b.w - parseFloat(band.left) - parseFloat(band.right), gap = parseFloat(getComputedStyle(e).getPropertyValue('--gap')) / 100, y = b.y + b.h * gap, high = b.h * (1 - gap * 2);
       const fill = (x1, y1, stops) => { const c = g.createLinearGradient(x, y, x1, y1); stops.forEach(([p, colour]) => c.addColorStop(p, colour)); g.fillStyle = c; };
       g.filter = e.classList.contains('cleared') ? 'grayscale(1) brightness(1.25)' : 'none';
-      const right = el.parentNode.id === 'right', edge = right ? x + w : x, back = right ? 17 : -17;
-      g.fillStyle = '#300610'; g.beginPath(); [[edge, y], [edge + back, y + 13.6], [edge + back, y + high + 13.6], [edge, y + high]].forEach(([px, py]) => g.lineTo(px, py)); g.fill();
+      const right = el.parentNode.id === 'right', edge = right ? x + w : x, back = right ? 27 : -27;
+      g.fillStyle = '#300610'; g.beginPath(); [[edge, y], [edge + back, y + 14.4], [edge + back, y + high + 14.4], [edge, y + high]].forEach(([px, py]) => g.lineTo(px, py)); g.fill();
       fill(x, y + high, [[0, '#a3314a'], [.07, '#861a2c'], [.6, '#641020'], [.94, '#430713'], [1, '#2a040b']]); g.fillRect(x, y, w, high);
       fill(x + w, y, [[0, 'rgb(20 0 5 / .75)'], [.07, 'rgb(20 0 5 / 0)'], [.93, 'rgb(20 0 5 / 0)'], [1, 'rgb(20 0 5 / .75)']]); g.fillRect(x, y, w, high);
       g.filter = 'none';

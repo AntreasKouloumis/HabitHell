@@ -22,6 +22,14 @@ test('edited quotes replace the ones of the app', () => {
   assert.equal(fresh().drive.length, DRIVE.length);
 });
 
+test('Merry Christmas only shows from 24 to 26 December', () => {
+  const { XMAS } = globalThis.Words;
+  const shows = (month, day) => Array.from({ length: 200 }, () => drive(['Read'], undefined, new Date(2026, month, day, 12).getTime())).includes(XMAS);
+  for (const day of [24, 25, 26]) assert.ok(shows(11, day), `${day} December`);
+  for (const [month, day] of [[11, 23], [11, 27], [10, 25], [0, 1]]) assert.ok(!shows(month, day), `${day}.${month + 1}.`);
+  assert.equal(drive(['Read'], { drive: [], win: [] }, new Date(2026, 11, 25, 12).getTime()), '');
+});
+
 test('lines about a task only show while it is open', () => {
   const gym = DRIVE.filter((l) => l.when && l.when.test('Gym')).map((l) => l.text);
   assert.ok(gym.length);

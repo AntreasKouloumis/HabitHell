@@ -69,19 +69,19 @@
   }
   function guilt() {
     const key = today(), list = L.open(state, key);
-    if (!L.due(state, key).length) return 'Nothing is due today. Finally, a list you can handle.';
-    if (!list.length) return 'All of it. Done. By you? Check for witnesses.';
+    if (!L.due(state, key).length) return 'Nothing due today. Finally, a list you can handle.';
+    if (!list.length) return 'All done. By you? Any witnesses?';
     const h = pick(list), n = L.missesInWeek(state, h, key), days = L.streak(state, key);
     const lines = [
       `${h.name} is still sitting there. So is your ass.`,
       `${timeLeft()} left. ${h.name} is betting against you.`,
-      `You said you would ${pick(['do it later', 'start after this'])}. This is later, genius.`,
+      'You said later. This is later, genius.',
       `${list.length} open. Impressive, if the goal was nothing.`,
     ];
-    if (n) lines.push(`You skipped ${lower(h.name)} ${n === 1 ? 'once' : n + ' times'} this past week. At least you are consistent.`);
-    if (days) lines.push(`${days} golden ${days === 1 ? 'day' : 'days'}. And you will blow it on a nap.`);
+    if (n) lines.push(`You skipped ${lower(h.name)} ${n === 1 ? 'once this past week. It noticed.' : n + ' times this past week. Very consistent.'}`);
+    if (days) lines.push(`${days} golden ${days === 1 ? 'day' : 'days'}. Blown on a nap?`);
     if (list.length === 1) return `One left. ${h.name}. Even you cannot screw this up. Probably.`;
-    return Math.random() < .3 ? pick(lines) : Words.drive(list.flatMap((t) => [t.name, t.cat.name]), state.quotes) || pick(lines);
+    return Math.random() < .3 ? pick(lines) : Words.drive(list.flatMap((t) => [t.name, t.cat.name]), state.quotes, now()) || pick(lines);
   }
 
   // ---- Drawing ----
@@ -410,12 +410,12 @@
     });
     const p = Math.round(L.progress(state, key) * 100), pay = L.nextCombo(state, now());
     say(list.length === 1
-      ? `${p}%. One left: ${lower(next.name)}. Quitting now would be a new low, even for you.`
+      ? `${p}%. One left: ${lower(next.name)}. Try not to choke.`
       : pick([
-        `${did ? did.name : 'That one'} done. ${next.name} is still rotting. ${p}%. Do not order the trophy yet.`,
+        `${did ? did.name : 'That one'} done. ${next.name} is still rotting. Put the trophy down.`,
         pay > 1
-          ? `${list.length} still open. ${next.name} pays ${pay}x for the next hour. That is a bribe. Take it.`
-          : `${list.length} still open. The bonus died waiting for you. ${next.name} starts a new one.`,
+          ? `${next.name} pays ${pay}x for the next hour. Take the bribe.`
+          : `The bonus died waiting for you. ${next.name} starts a new one.`,
       ]));
     await wait(1500);
     document.body.classList.remove('down');
